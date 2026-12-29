@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D File Format Explorer — OBJ / glTF / FBX / USD</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <!-- Inter & JetBrains Mono Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,20 +11,34 @@
   <!-- Three.js & OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-          }
-        }
-      }
-    }
-  </script>
   <style>
+    /* Everything scales with the window: UI in rem, code in --code */
+    html { font-size: clamp(15px, 11px + 0.36vw, 22px); }
+    :root { --code: clamp(14px, 8px + 0.52vw, 24px); }
+    #left-pane { width: 36%; min-width: 320px; }
+    #code-output { width: max-content; min-width: 100%; }
+
+    /* Same look for a vertex number everywhere: gutter chip = ball in the 3D view */
+    .chip {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 1.7em; height: 1.45em; padding: 0 0.35em; border-radius: 999px;
+      font-size: 0.82em; font-weight: 700; color: #082f49; background: #38bdf8;
+    }
+    .chip-uv { background: #34d399; color: #022c22; }
+    .chip-norm { background: #fbbf24; color: #451a03; }
+    .line-active .chip { background: #fef08a; color: #422006; }
+
+    /* File rows repeated next to the selected vertex or face */
+    #tt-body { white-space: pre; font-size: calc(var(--code) * 0.92); line-height: 1.6; }
+    .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 0.75rem; background: rgba(24,24,27,.92); border: 1px solid #3f3f46; }
+
+    @media (max-width: 639px) {
+      #split-main { flex-direction: column-reverse; }
+      #split-resizer { display: none; }
+      #left-pane { width: 100% !important; height: 50%; }
+      #right-pane { min-width: 0 !important; }
+    }
+
     /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 8px;
@@ -89,22 +101,23 @@
 
     .code-line {
       display: flex;
+      min-height: 1.7em;
       padding: 0 12px 0 0;
-      line-height: 1.55;
+      line-height: 1.7;
       border-left: 2px solid transparent;
     }
     .code-line.line-active {
-      background-color: rgba(255, 255, 255, 0.04);
-      border-left-color: #38bdf8;
+      background-color: rgba(255, 255, 255, 0.09);
+      border-left-color: #fef08a;
     }
     .line-num {
       user-select: none;
-      width: 3.2rem;
-      min-width: 3.2rem;
-      text-align: right;
-      padding-right: 12px;
-      color: #52525b;
-      font-size: 11px;
+      width: 3.6em;
+      min-width: 3.6em;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 0.8em;
     }
     .code-content {
       white-space: pre;
@@ -112,7 +125,7 @@
     }
 
     /* Syntax colors */
-    .syn-cmt { color: #6b7280; font-style: italic; }
+    .syn-cmt { color: #9ca3af; font-style: italic; }
     .syn-kw  { color: #c084fc; }
     .syn-key { color: #93c5fd; }
     .syn-str { color: #86efac; }
@@ -129,56 +142,34 @@
       transition: opacity 0.1s ease;
     }
   </style>
+  <!-- Tailwind CSS v3, precompiled with only the classes this page uses. A Tailwind class that is new to the page needs a rebuild. -->
+  <style>*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.19 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:Inter,system-ui,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:JetBrains Mono,ui-monospace,SFMono-Regular,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.container{width:100%}@media (min-width:640px){.container{max-width:640px}}@media (min-width:768px){.container{max-width:768px}}@media (min-width:1024px){.container{max-width:1024px}}@media (min-width:1280px){.container{max-width:1280px}}@media (min-width:1536px){.container{max-width:1536px}}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.visible{visibility:visible}.absolute{position:absolute}.relative{position:relative}.bottom-3{bottom:.75rem}.left-3{left:.75rem}.right-3{right:.75rem}.top-3{top:.75rem}.z-20{z-index:20}.z-30{z-index:30}.mr-2{margin-right:.5rem}.mt-1{margin-top:.25rem}.block{display:block}.flex{display:flex}.hidden{display:none}.h-2\.5{height:.625rem}.h-4{height:1rem}.h-9{height:2.25rem}.h-full{height:100%}.h-screen{height:100vh}.w-1\.5{width:.375rem}.w-2\.5{width:.625rem}.w-4{width:1rem}.w-9{width:2.25rem}.w-full{width:100%}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.cursor-col-resize{cursor:col-resize}.cursor-grab{cursor:grab}.select-none{-webkit-user-select:none;-moz-user-select:none;user-select:none}.select-text{-webkit-user-select:text;-moz-user-select:text;user-select:text}.resize{resize:both}.flex-row{flex-direction:row}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.space-y-0\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.125rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-cyan-500\/40{border-color:rgba(6,182,212,.4)}.border-cyan-500\/50{border-color:rgba(6,182,212,.5)}.border-transparent{border-color:transparent}.border-violet-500\/50{border-color:rgba(139,92,246,.5)}.border-zinc-600{--tw-border-opacity:1;border-color:rgb(82 82 91/var(--tw-border-opacity,1))}.border-zinc-700{--tw-border-opacity:1;border-color:rgb(63 63 70/var(--tw-border-opacity,1))}.border-zinc-800{--tw-border-opacity:1;border-color:rgb(39 39 42/var(--tw-border-opacity,1))}.bg-\[\#0b0b0e\]{--tw-bg-opacity:1;background-color:rgb(11 11 14/var(--tw-bg-opacity,1))}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36/var(--tw-bg-opacity,1))}.bg-cyan-400{--tw-bg-opacity:1;background-color:rgb(34 211 238/var(--tw-bg-opacity,1))}.bg-cyan-500\/20{background-color:rgba(6,182,212,.2)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153/var(--tw-bg-opacity,1))}.bg-yellow-200{--tw-bg-opacity:1;background-color:rgb(254 240 138/var(--tw-bg-opacity,1))}.bg-zinc-100{--tw-bg-opacity:1;background-color:rgb(244 244 245/var(--tw-bg-opacity,1))}.bg-zinc-800{--tw-bg-opacity:1;background-color:rgb(39 39 42/var(--tw-bg-opacity,1))}.bg-zinc-900\/60{background-color:rgba(24,24,27,.6)}.bg-zinc-900\/90{background-color:rgba(24,24,27,.9)}.bg-zinc-900\/95{background-color:rgba(24,24,27,.95)}.bg-zinc-950{--tw-bg-opacity:1;background-color:rgb(9 9 11/var(--tw-bg-opacity,1))}.p-1\.5{padding:.375rem}.p-3{padding:.75rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.pt-1{padding-top:.25rem}.text-center{text-align:center}.font-mono{font-family:JetBrains Mono,ui-monospace,SFMono-Regular,monospace}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:.875rem;line-height:1.25rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.italic{font-style:italic}.leading-relaxed{line-height:1.625}.text-cyan-300{--tw-text-opacity:1;color:rgb(103 232 249/var(--tw-text-opacity,1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183/var(--tw-text-opacity,1))}.text-pink-300{--tw-text-opacity:1;color:rgb(249 168 212/var(--tw-text-opacity,1))}.text-violet-300{--tw-text-opacity:1;color:rgb(196 181 253/var(--tw-text-opacity,1))}.text-yellow-200{--tw-text-opacity:1;color:rgb(254 240 138/var(--tw-text-opacity,1))}.text-yellow-950{--tw-text-opacity:1;color:rgb(66 32 6/var(--tw-text-opacity,1))}.text-zinc-100{--tw-text-opacity:1;color:rgb(244 244 245/var(--tw-text-opacity,1))}.text-zinc-200{--tw-text-opacity:1;color:rgb(228 228 231/var(--tw-text-opacity,1))}.text-zinc-300{--tw-text-opacity:1;color:rgb(212 212 216/var(--tw-text-opacity,1))}.text-zinc-400{--tw-text-opacity:1;color:rgb(161 161 170/var(--tw-text-opacity,1))}.text-zinc-900{--tw-text-opacity:1;color:rgb(24 24 27/var(--tw-text-opacity,1))}.text-zinc-950{--tw-text-opacity:1;color:rgb(9 9 11/var(--tw-text-opacity,1))}.opacity-0{opacity:0}.opacity-100{opacity:1}.opacity-60{opacity:.6}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-black\/60{--tw-shadow-color:rgba(0,0,0,.6);--tw-shadow:var(--tw-shadow-colored)}.ring{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.backdrop-blur{--tw-backdrop-blur:blur(8px)}.backdrop-blur,.backdrop-blur-md{-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.hover\:border-zinc-400:hover{--tw-border-opacity:1;border-color:rgb(161 161 170/var(--tw-border-opacity,1))}.hover\:border-zinc-700:hover{--tw-border-opacity:1;border-color:rgb(63 63 70/var(--tw-border-opacity,1))}.hover\:bg-cyan-500\/70:hover{background-color:rgba(6,182,212,.7)}.hover\:bg-zinc-800:hover{--tw-bg-opacity:1;background-color:rgb(39 39 42/var(--tw-bg-opacity,1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.hover\:text-zinc-200:hover{--tw-text-opacity:1;color:rgb(228 228 231/var(--tw-text-opacity,1))}.active\:cursor-grabbing:active{cursor:grabbing}.active\:bg-cyan-400:active{--tw-bg-opacity:1;background-color:rgb(34 211 238/var(--tw-bg-opacity,1))}</style>
 </head>
 <body class="bg-zinc-950 text-zinc-100 h-screen flex flex-col overflow-hidden select-none">
-
-  <!-- TOP HEADER -->
-  <header class="h-14 border-b border-zinc-800 bg-zinc-900/90 backdrop-blur px-4 flex items-center justify-between gap-4 shrink-0 z-20">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-        <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" />
-        </svg>
-      </div>
-      <div>
-        <h1 class="text-sm font-semibold tracking-tight text-white leading-tight">3D Format Explorer</h1>
-        <p class="text-[11px] text-zinc-400 leading-tight hidden sm:block">2-Way Bound Geometry Inspector</p>
-      </div>
-    </div>
-
-    <div class="w-8 hidden md:block"></div>
-  </header>
 
   <!-- MAIN SPLIT PANE (Side-by-side with draggable vertical separator: left = formats, right = 3D) -->
   <main id="split-main" class="flex-1 flex flex-row overflow-hidden">
 
     <!-- LEFT PANE: CODE INSPECTOR -->
-    <section id="left-pane" class="flex flex-col bg-[#0b0b0e] overflow-hidden" style="width: 50%; min-width: 240px;">
-      <!-- Format Tabs -->
-      <div class="h-12 border-b border-zinc-800 bg-zinc-900/70 px-3 flex items-center gap-1 overflow-x-auto shrink-0" id="format-tabs">
-        <button data-format="obj" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-zinc-800 text-white border border-zinc-700 shadow-sm">.obj</button>
-        <button data-format="gltf" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">.gltf</button>
-        <button data-format="fbx" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">.fbx</button>
-        <button data-format="usd" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">.usda</button>
-      </div>
-
-      <!-- Format Quirk Banner + Color Legend -->
-      <div class="border-b border-zinc-800/80 bg-zinc-900/40 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <p id="format-info" class="text-[11px] text-zinc-400">
-          <strong class="text-zinc-200">.obj:</strong> Uses <code class="text-pink-300 font-mono">1-based</code> indices in <code class="text-zinc-300 font-mono">f v/vt/vn</code> format. Supports quads/n-gons natively.
-        </p>
-        <div class="flex items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
-          <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-cyan-400"></i>Pos</span>
-          <button id="legend-toggle-uv" type="button" title="Toggle UVs" class="flex items-center gap-1.5 cursor-pointer hover:text-white transition opacity-40"><i class="w-2 h-2 rounded-full bg-emerald-400"></i>UV</button>
-          <button id="legend-toggle-norm" type="button" title="Toggle Normals" class="flex items-center gap-1.5 cursor-pointer hover:text-white transition opacity-40"><i class="w-2 h-2 rounded-full bg-amber-400"></i>Norm</button>
-          <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-pink-400"></i>Idx</span>
-          <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-violet-400"></i>Face</span>
+    <section id="left-pane" class="flex flex-col bg-[#0b0b0e] overflow-hidden">
+      <!-- Format tabs, one-line explanation, extra data -->
+      <div class="border-b border-zinc-800 bg-zinc-900/60 p-3 shrink-0 space-y-3">
+        <div class="flex gap-1" id="format-tabs">
+          <button data-format="obj" class="fmt-tab flex-1 px-3 py-2 rounded-lg text-base font-semibold font-mono transition-all bg-zinc-100 text-zinc-900">.obj</button>
+          <button data-format="gltf" class="fmt-tab flex-1 px-3 py-2 rounded-lg text-base font-semibold font-mono transition-all text-zinc-300 hover:text-white hover:bg-zinc-800">.gltf</button>
+          <button data-format="fbx" class="fmt-tab flex-1 px-3 py-2 rounded-lg text-base font-semibold font-mono transition-all text-zinc-300 hover:text-white hover:bg-zinc-800">.fbx</button>
+          <button data-format="usd" class="fmt-tab flex-1 px-3 py-2 rounded-lg text-base font-semibold font-mono transition-all text-zinc-300 hover:text-white hover:bg-zinc-800">.usda</button>
+        </div>
+        <p id="format-info" class="text-sm leading-relaxed text-zinc-300 px-1"></p>
+        <div class="flex items-center gap-2 text-sm font-medium px-1">
+          <span class="text-zinc-400">Show</span>
+          <button id="legend-toggle-uv" type="button" class="flex items-center gap-2 px-3 py-1 rounded-full border border-zinc-600 hover:border-zinc-400 transition opacity-60"><i class="w-2.5 h-2.5 rounded-full bg-emerald-400"></i>UVs</button>
+          <button id="legend-toggle-norm" type="button" class="flex items-center gap-2 px-3 py-1 rounded-full border border-zinc-600 hover:border-zinc-400 transition opacity-60"><i class="w-2.5 h-2.5 rounded-full bg-amber-400"></i>Normals</button>
         </div>
       </div>
 
       <!-- Scrollable Code Container -->
-      <div id="code-scroll" class="flex-1 overflow-auto font-mono text-[12px] py-3 select-text">
+      <div id="code-scroll" class="flex-1 overflow-auto font-mono py-3 select-text" style="font-size: var(--code)">
         <div id="code-output"></div>
       </div>
     </section>
@@ -187,35 +178,31 @@
     <div id="split-resizer" title="Drag to resize" class="w-1.5 bg-zinc-800 hover:bg-cyan-500/70 active:bg-cyan-400 cursor-col-resize shrink-0 transition-colors z-30"></div>
 
     <!-- RIGHT PANE: 3D VIEWPORT -->
-    <section id="right-pane" class="relative flex-1 h-full bg-zinc-950 overflow-hidden" style="min-width: 240px;">
+    <section id="right-pane" class="relative flex-1 h-full bg-zinc-950 overflow-hidden" style="min-width: 320px;">
       <div id="viewport-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
-      <!-- Floating Vertical Shape Selector Cards -->
-      <nav id="shape-selector" class="absolute top-1/2 -translate-y-1/2 right-3 flex flex-col gap-2.5 z-20 pointer-events-auto">
-        <button data-shape="quad" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 backdrop-blur-md shadow-lg shadow-black/50">Quad</button>
-        <button data-shape="pyramid" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50">Pyramid</button>
-        <button data-shape="cube" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50">Cube</button>
-        <button data-shape="sphere" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50">Sphere</button>
-      </nav>
-
-      <!-- Top-left Lock Indicator -->
-      <div class="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
-        <div id="lock-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/20 border border-cyan-500/50 text-cyan-200 text-[11px] font-medium backdrop-blur-sm shadow">
-          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-          <span id="lock-badge-text">Locked</span>
-          <span class="text-cyan-400/70 ml-1">(ESC)</span>
-        </div>
+      <!-- Shape selector, next to the code column -->
+      <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center gap-2 z-20 pointer-events-none">
+        <nav id="shape-selector" class="seg pointer-events-auto">
+          <button data-shape="quad" class="shape-btn px-4 py-1.5 rounded-lg text-base font-medium transition-all text-zinc-300 hover:text-white hover:bg-zinc-800">Quad</button>
+          <button data-shape="pyramid" class="shape-btn px-4 py-1.5 rounded-lg text-base font-medium transition-all text-zinc-300 hover:text-white hover:bg-zinc-800">Pyramid</button>
+          <button data-shape="cube" class="shape-btn px-4 py-1.5 rounded-lg text-base font-medium transition-all bg-cyan-400 text-zinc-950">Cube</button>
+          <button data-shape="sphere" class="shape-btn px-4 py-1.5 rounded-lg text-base font-medium transition-all text-zinc-300 hover:text-white hover:bg-zinc-800">Sphere</button>
+        </nav>
+        <button id="lock-badge" type="button" class="hidden items-center gap-2 px-3 py-2 rounded-xl bg-yellow-200 text-yellow-950 text-sm font-semibold pointer-events-auto">
+          <span id="lock-badge-text">Locked</span><span aria-hidden="true">✕</span>
+        </button>
       </div>
 
       <!-- Bottom Collapsible View Options Panel (starts collapsed) -->
       <div class="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none">
         <div id="view-options-panel" class="hidden flex-wrap items-center gap-1.5 bg-zinc-900/95 backdrop-blur border border-zinc-800 p-1.5 rounded-xl pointer-events-auto shadow-xl">
-          <button id="toggle-solid" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition">Solid</button>
-          <button id="toggle-wire" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition">Wireframe</button>
-          <button id="toggle-verts" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">Vertices</button>
-          <button id="toggle-uvs" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">UVs</button>
-          <button id="toggle-normals" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">Normals</button>
-          <button id="toggle-rotate" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">Auto-Spin</button>
+          <button id="toggle-solid" class="ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition">Solid</button>
+          <button id="toggle-wire" class="ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition">Wireframe</button>
+          <button id="toggle-verts" class="ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">Vertices</button>
+          <button id="toggle-uvs" class="ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">UVs</button>
+          <button id="toggle-normals" class="ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">Normals</button>
+          <button id="toggle-rotate" class="ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">Auto-Spin</button>
         </div>
         <button id="toggle-view-options" aria-label="View Options" title="View Options" class="pointer-events-auto flex items-center justify-center w-9 h-9 rounded-xl bg-zinc-900/90 backdrop-blur border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 transition shadow-xl">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -226,7 +213,7 @@
       </div>
 
       <!-- 3D Floating Tooltip -->
-      <div id="viewport-tooltip" class="absolute opacity-0 z-30 bg-zinc-900/95 backdrop-blur-md border border-cyan-500/50 rounded-lg px-2.5 py-2 shadow-xl shadow-black/60 text-[11px] font-mono">
+      <div id="viewport-tooltip" class="absolute opacity-0 z-30 bg-zinc-900/95 backdrop-blur-md border border-cyan-500/50 rounded-lg px-2.5 py-2 shadow-xl shadow-black/60 font-mono">
         <div id="tt-header" class="font-semibold text-cyan-300">#0</div>
         <div id="tt-body" class="mt-1 pt-1 border-t border-zinc-800 space-y-0.5 text-zinc-200"></div>
       </div>
@@ -247,23 +234,20 @@
     function computeVertexNormals(positions, faces) {
       const normals = positions.map(() => [0, 0, 0]);
       for (const face of faces) {
-        // Newell/triangulation normal accumulation
-        for (let i = 1; i < face.length - 1; i++) {
-          const a = positions[face[0]];
-          const b = positions[face[i]];
-          const c = positions[face[i + 1]];
-          const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-          const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-          const n = [
-            ab[1] * ac[2] - ab[2] * ac[1],
-            ab[2] * ac[0] - ab[0] * ac[2],
-            ab[0] * ac[1] - ab[1] * ac[0]
-          ];
-          for (const idx of [face[0], face[i], face[i + 1]]) {
-            normals[idx][0] += n[0];
-            normals[idx][1] += n[1];
-            normals[idx][2] += n[2];
-          }
+        // Newell's method: one area-weighted normal per polygon, added once to each corner,
+        // so the result doesn't depend on how the polygon is triangulated
+        const n = [0, 0, 0];
+        for (let i = 0; i < face.length; i++) {
+          const a = positions[face[i]];
+          const b = positions[face[(i + 1) % face.length]];
+          n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+          n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+          n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+        }
+        for (const idx of face) {
+          normals[idx][0] += n[0];
+          normals[idx][1] += n[1];
+          normals[idx][2] += n[2];
         }
       }
       return normals.map(n => {
@@ -329,9 +313,11 @@
         [ s,  s, -s], // 6
         [-s,  s, -s]  // 7
       ];
+      // One UV per corner: front face is the inner square, back face the outer one,
+      // so the four sides unfold between them and no face collapses to zero UV area
       const uvs = [
-        [0, 0], [1, 0], [1, 1], [0, 1],
-        [0, 1], [1, 1], [1, 0], [0, 0]
+        [0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75],
+        [0, 0], [1, 0], [1, 1], [0, 1]
       ];
       const faces = [
         [0, 1, 2, 3], // front
@@ -357,13 +343,14 @@
       uvs.push([0.5, 1]);
       normals.push([0, 1, 0]);
 
-      // Middle rings
+      // Middle rings. The first column is repeated at u = 1 so the UVs don't wrap backwards at the seam
+      const cols = segU + 1;
       for (let v = 1; v < segV; v++) {
         const phi = (v / segV) * Math.PI;
         const y = Math.cos(phi) * r;
         const ringR = Math.sin(phi) * r;
-        for (let u = 0; u < segU; u++) {
-          const theta = (u / segU) * Math.PI * 2;
+        for (let u = 0; u < cols; u++) {
+          const theta = ((u % segU) / segU) * Math.PI * 2;
           const x = Math.cos(theta) * ringR;
           const z = Math.sin(theta) * ringR;
           positions.push([round(x), round(y), round(z)]);
@@ -380,24 +367,24 @@
 
       // Top cap triangles
       for (let u = 0; u < segU; u++) {
-        const next = (u + 1) % segU;
+        const next = u + 1;
         faces.push([0, 1 + next, 1 + u]);
       }
 
       // Middle quad bands
       for (let v = 0; v < segV - 2; v++) {
-        const rowA = 1 + v * segU;
-        const rowB = 1 + (v + 1) * segU;
+        const rowA = 1 + v * cols;
+        const rowB = 1 + (v + 1) * cols;
         for (let u = 0; u < segU; u++) {
-          const next = (u + 1) % segU;
+          const next = u + 1;
           faces.push([rowA + u, rowA + next, rowB + next, rowB + u]);
         }
       }
 
       // Bottom cap triangles
-      const lastRow = 1 + (segV - 2) * segU;
+      const lastRow = 1 + (segV - 2) * cols;
       for (let u = 0; u < segU; u++) {
-        const next = (u + 1) % segU;
+        const next = u + 1;
         faces.push([bottomIdx, lastRow + u, lastRow + next]);
       }
 
@@ -422,7 +409,7 @@
 
     const FORMAT_META = {
       obj: `<strong class="text-zinc-200">.obj:</strong> Uses <code class="text-pink-300 font-mono">1-based</code> indices in <code class="text-zinc-300 font-mono">f v/vt/vn</code> format. Supports quads/n-gons natively.`,
-      gltf: `<strong class="text-zinc-200">.gltf:</strong> GPU-ready JSON referencing binary buffers. <strong class="text-pink-300">No quads allowed</strong> — all faces are split into triangles with 0-based indices.`,
+      gltf: `<strong class="text-zinc-200">.gltf:</strong> GPU-ready JSON referencing binary buffers. <strong class="text-pink-300">No quads allowed</strong> — all faces are split into triangles with 0-based indices. UV origin is top-left, so V is flipped.`,
       fbx: `<strong class="text-zinc-200">.fbx:</strong> Marks the end of each polygon with a <code class="text-pink-300 font-mono">negative bitwise-NOT</code> index: <code class="text-zinc-300 font-mono">~last = -(last + 1)</code>.`,
       usd: `<strong class="text-zinc-200">.usda:</strong> Defines topology via <code class="text-pink-300 font-mono">faceVertexCounts</code> &amp; <code class="text-pink-300 font-mono">faceVertexIndices</code> plus <code class="text-emerald-300 font-mono">primvars:st</code>.`
     };
@@ -480,7 +467,11 @@
       return { lines };
     }
 
+    // glTF puts the UV origin at the top-left; OBJ, FBX and USD use bottom-left
+    const uvForFormat = (uv) => currentFormat === 'gltf' ? [uv[0], 1 - uv[1]] : uv;
+
     function generateGLTF(mesh) {
+      const axisBound = (fn) => [0, 1, 2].map(k => fmt(fn(...mesh.positions.map(p => p[k])))).join(', ');
       const vCount = mesh.positions.length;
       const iCount = mesh.tris.length * 3;
       const posBytes = vCount * 12;
@@ -517,47 +508,49 @@
       add(`    { <span class="syn-key">"buffer"</span>: 0, <span class="syn-key">"byteOffset"</span>: ${posBytes + normBytes + uvBytes}, <span class="syn-key">"byteLength"</span>: ${idxBytes}, <span class="syn-key">"target"</span>: 34963 }`);
       add(`  ],`);
       add(`  <span class="syn-key">"accessors"</span>: [`);
-      add(`    { <span class="syn-key">"bufferView"</span>: 0, <span class="syn-key">"componentType"</span>: 5126, <span class="syn-key">"count"</span>: ${vCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"VEC3"</span> },`);
+      add(`    { <span class="syn-key">"bufferView"</span>: 0, <span class="syn-key">"componentType"</span>: 5126, <span class="syn-key">"count"</span>: ${vCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"VEC3"</span>,`);
+      add(`      <span class="syn-key">"min"</span>: [${axisBound(Math.min)}], <span class="syn-key">"max"</span>: [${axisBound(Math.max)}] },`);
       if (toggles.normals) add(`    { <span class="syn-key">"bufferView"</span>: ${normAcc}, <span class="syn-key">"componentType"</span>: 5126, <span class="syn-key">"count"</span>: ${vCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"VEC3"</span> },`);
       if (toggles.uvs) add(`    { <span class="syn-key">"bufferView"</span>: ${uvAcc}, <span class="syn-key">"componentType"</span>: 5126, <span class="syn-key">"count"</span>: ${vCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"VEC2"</span> },`);
       add(`    { <span class="syn-key">"bufferView"</span>: ${idxAcc}, <span class="syn-key">"componentType"</span>: 5123, <span class="syn-key">"count"</span>: ${iCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"SCALAR"</span> }`);
-      add(`  ],`);
-      add(`  <span class="syn-cmt">// Decoded view of binary buffer (${mesh.name.toLowerCase()}.bin):</span>`);
-      add(`  <span class="syn-key">"_positions"</span>: [`);
+      add(`  ]`);
+      add(`<span class="syn-punc">}</span>`);
+      add('');
+      add(`<span class="syn-cmt">// End of the .gltf file. Below: what ${mesh.name.toLowerCase()}.bin holds, decoded for reading.</span>`);
+      add(`<span class="syn-key">positions</span>: [`);
       mesh.positions.forEach((p, i) => {
         const s = `[${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])}]`;
-        add(`    ${tok(i, 'pos', s)}${i < vCount - 1 ? ',' : ''}`);
+        add(`  ${tok(i, 'pos', s)}${i < vCount - 1 ? ',' : ''}`);
       });
-      add(`  ],`);
+      add(`]`);
       if (toggles.normals) {
-        add(`  <span class="syn-key">"_normals"</span>: [`);
+        add(`<span class="syn-key">normals</span>: [`);
         mesh.normals.forEach((n, i) => {
           const s = `[${fmt(n[0])}, ${fmt(n[1])}, ${fmt(n[2])}]`;
-          add(`    ${tok(i, 'norm', s)}${i < vCount - 1 ? ',' : ''}`);
+          add(`  ${tok(i, 'norm', s)}${i < vCount - 1 ? ',' : ''}`);
         });
-        add(`  ],`);
+        add(`]`);
       }
       if (toggles.uvs) {
-        add(`  <span class="syn-key">"_uvs"</span>: [`);
-        mesh.uvs.forEach((uv, i) => {
+        add(`<span class="syn-key">uvs</span>: [`);
+        mesh.uvs.map(uvForFormat).forEach((uv, i) => {
           const s = `[${fmt(uv[0])}, ${fmt(uv[1])}]`;
-          add(`    ${tok(i, 'uv', s)}${i < vCount - 1 ? ',' : ''}`);
+          add(`  ${tok(i, 'uv', s)}${i < vCount - 1 ? ',' : ''}`);
         });
-        add(`  ],`);
+        add(`]`);
       }
-      add(`  <span class="syn-key">"_indices_triangles"</span>: [`);
+      add(`<span class="syn-key">indices</span>: [`);
       let triCursor = 0;
       mesh.faces.forEach((f, fi) => {
         const triCount = f.length - 2;
         for (let k = 0; k < triCount; k++) {
           const t = mesh.tris[triCursor];
           const comma = triCursor < mesh.tris.length - 1 ? ',' : '';
-          add(`    ${faceWrap(fi, `<span class="syn-idx">${t.join(', ')}</span>`, triCursor)}${comma}`);
+          add(`  ${faceWrap(fi, t.map(v => tok(v, 'idx', v, fi)).join(', '), triCursor)}${comma}`);
           triCursor++;
         }
       });
-      add(`  ]`);
-      add(`<span class="syn-punc">}</span>`);
+      add(`]`);
 
       return { lines };
     }
@@ -568,7 +561,7 @@
 
       const polyCount = mesh.faces.reduce((acc, f) => acc + f.length, 0);
 
-      add(`<span class="syn-cmt">; FBX 7.4.0 ASCII — ${mesh.name}</span>`);
+      add(`<span class="syn-cmt">; FBX 7.4.0 ASCII — ${mesh.name} (simplified excerpt, not a complete file)</span>`);
       add(`<span class="syn-kw">FBXHeaderExtension</span>: { <span class="syn-key">FBXVersion</span>: <span class="syn-num">7400</span> }`);
       add(`<span class="syn-kw">Objects</span>: {`);
       add(`  <span class="syn-kw">Geometry</span>: 1000, <span class="syn-str">"Geometry::${mesh.name}"</span>, <span class="syn-str">"Mesh"</span> {`);
@@ -600,6 +593,7 @@
       if (toggles.normals) {
         add(`    <span class="syn-kw">LayerElementNormal</span>: 0 {`);
         add(`      <span class="syn-key">MappingInformationType</span>: <span class="syn-str">"ByVertice"</span>`);
+        add(`      <span class="syn-key">ReferenceInformationType</span>: <span class="syn-str">"Direct"</span>`);
         add(`      <span class="syn-key">Normals</span>: *${mesh.normals.length * 3} {`);
         mesh.normals.forEach((n, i) => {
           const s = `${fmt(n[0])},${fmt(n[1])},${fmt(n[2])}`;
@@ -614,6 +608,8 @@
       // UVs
       if (toggles.uvs) {
         add(`    <span class="syn-kw">LayerElementUV</span>: 0 {`);
+        add(`      <span class="syn-key">MappingInformationType</span>: <span class="syn-str">"ByVertice"</span>`);
+        add(`      <span class="syn-key">ReferenceInformationType</span>: <span class="syn-str">"Direct"</span>`);
         add(`      <span class="syn-key">UV</span>: *${mesh.uvs.length * 2} {`);
         mesh.uvs.forEach((uv, i) => {
           const s = `${fmt(uv[0])},${fmt(uv[1])}`;
@@ -642,12 +638,13 @@
       add(`<span class="syn-cmt">#usda 1.0</span>`);
       add(`<span class="syn-kw">def</span> <span class="syn-key">Mesh</span> <span class="syn-str">"${mesh.name}"</span>`);
       add(`<span class="syn-punc">{</span>`);
+      add(`    <span class="syn-kw">uniform token</span> <span class="syn-key">subdivisionScheme</span> = <span class="syn-str">"none"</span>`);
       add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexCounts</span> = [${countTokens.join(', ')}]`);
 
       add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexIndices</span> = [`);
       mesh.faces.forEach((f, fi) => {
         const comma = fi < mesh.faces.length - 1 ? ',' : '';
-        add(`        ${faceWrap(fi, `<span class="syn-idx">${f.join(', ')}</span>`)}${comma}`);
+        add(`        ${faceWrap(fi, f.map(v => tok(v, 'idx', v, fi)).join(', '))}${comma}`);
       });
       add(`    ]`);
 
@@ -681,117 +678,6 @@
       return { lines };
     }
 
-    function generateFBX(mesh) {
-      const lines = [];
-      const add = (html) => lines.push(html);
-
-      const polyCount = mesh.faces.reduce((acc, f) => acc + f.length, 0);
-
-      add(`<span class="syn-cmt">; FBX 7.4.0 ASCII — ${mesh.name}</span>`);
-      add(`<span class="syn-kw">FBXHeaderExtension</span>: { <span class="syn-key">FBXVersion</span>: <span class="syn-num">7400</span> }`);
-      add(`<span class="syn-kw">Objects</span>: {`);
-      add(`  <span class="syn-kw">Geometry</span>: 1000, <span class="syn-str">"Geometry::${mesh.name}"</span>, <span class="syn-str">"Mesh"</span> {`);
-
-      // Vertices
-      add(`    <span class="syn-key">Vertices</span>: *${mesh.positions.length * 3} {`);
-      mesh.positions.forEach((p, i) => {
-        const s = `${fmt(p[0])},${fmt(p[1])},${fmt(p[2])}`;
-        const comma = i < mesh.positions.length - 1 ? ',' : '';
-        const prefix = i === 0 ? 'a: ' : '   ';
-        add(`      ${prefix}${tok(i, 'pos', s)}${comma}`);
-      });
-      add(`    }`);
-
-      // PolygonVertexIndex (with negative bitwise NOT terminator)
-      add(`    <span class="syn-key">PolygonVertexIndex</span>: *${polyCount} { <span class="syn-cmt">; ~last = -(last+1)</span>`);
-      mesh.faces.forEach((f, fi) => {
-        const hParts = f.map((idx, j) => {
-          const val = (j === f.length - 1) ? -(idx + 1) : idx;
-          return tok(idx, 'idx', `${val}`, fi);
-        });
-        const comma = fi < mesh.faces.length - 1 ? ',' : '';
-        const prefix = fi === 0 ? 'a: ' : '   ';
-        add(`      ${prefix}${faceWrap(fi, hParts.join(', '))}${comma}`);
-      });
-      add(`    }`);
-
-      // Normals
-      add(`    <span class="syn-kw">LayerElementNormal</span>: 0 {`);
-      add(`      <span class="syn-key">MappingInformationType</span>: <span class="syn-str">"ByVertice"</span>`);
-      add(`      <span class="syn-key">Normals</span>: *${mesh.normals.length * 3} {`);
-      mesh.normals.forEach((n, i) => {
-        const s = `${fmt(n[0])},${fmt(n[1])},${fmt(n[2])}`;
-        const comma = i < mesh.normals.length - 1 ? ',' : '';
-        const prefix = i === 0 ? 'a: ' : '   ';
-        add(`        ${prefix}${tok(i, 'norm', s)}${comma}`);
-      });
-      add(`      }`);
-      add(`    }`);
-
-      // UVs
-      add(`    <span class="syn-kw">LayerElementUV</span>: 0 {`);
-      add(`      <span class="syn-key">UV</span>: *${mesh.uvs.length * 2} {`);
-      mesh.uvs.forEach((uv, i) => {
-        const s = `${fmt(uv[0])},${fmt(uv[1])}`;
-        const comma = i < mesh.uvs.length - 1 ? ',' : '';
-        const prefix = i === 0 ? 'a: ' : '   ';
-        add(`        ${prefix}${tok(i, 'uv', s)}${comma}`);
-      });
-      add(`      }`);
-      add(`    }`);
-
-      add(`  }`);
-      add(`  <span class="syn-kw">Model</span>: 2000, <span class="syn-str">"Model::${mesh.name}"</span>, <span class="syn-str">"Mesh"</span> { <span class="syn-key">Version</span>: 232 }`);
-      add(`}`);
-      add(`<span class="syn-kw">Connections</span>: { <span class="syn-key">C</span>: <span class="syn-str">"OO"</span>, 1000, 2000 }`);
-
-      return { lines };
-    }
-
-    function generateUSD(mesh) {
-      const lines = [];
-      const add = (html) => lines.push(html);
-
-      const countTokens = mesh.faces.map((f, fi) => faceWrap(fi, `<span class="syn-num">${f.length}</span>`));
-
-      add(`<span class="syn-cmt">#usda 1.0</span>`);
-      add(`<span class="syn-kw">def</span> <span class="syn-key">Mesh</span> <span class="syn-str">"${mesh.name}"</span>`);
-      add(`<span class="syn-punc">{</span>`);
-      add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexCounts</span> = [${countTokens.join(', ')}]`);
-
-      add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexIndices</span> = [`);
-      mesh.faces.forEach((f, fi) => {
-        const comma = fi < mesh.faces.length - 1 ? ',' : '';
-        add(`        ${faceWrap(fi, `<span class="syn-idx">${f.join(', ')}</span>`)}${comma}`);
-      });
-      add(`    ]`);
-
-      add(`    <span class="syn-kw">point3f[]</span> <span class="syn-key">points</span> = [`);
-      mesh.positions.forEach((p, i) => {
-        const s = `(${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])})`;
-        add(`        ${tok(i, 'pos', s)}${i < mesh.positions.length - 1 ? ',' : ''}`);
-      });
-      add(`    ]`);
-
-      add(`    <span class="syn-kw">normal3f[]</span> <span class="syn-key">normals</span> = [`);
-      mesh.normals.forEach((n, i) => {
-        const s = `(${fmt(n[0])}, ${fmt(n[1])}, ${fmt(n[2])})`;
-        add(`        ${tok(i, 'norm', s)}${i < mesh.normals.length - 1 ? ',' : ''}`);
-      });
-      add(`    ] ( <span class="syn-key">interpolation</span> = <span class="syn-str">"vertex"</span> )`);
-
-      add(`    <span class="syn-kw">texCoord2f[]</span> <span class="syn-key">primvars:st</span> = [`);
-      mesh.uvs.forEach((uv, i) => {
-        const s = `(${fmt(uv[0])}, ${fmt(uv[1])})`;
-        add(`        ${tok(i, 'uv', s)}${i < mesh.uvs.length - 1 ? ',' : ''}`);
-      });
-      add(`    ] ( <span class="syn-key">interpolation</span> = <span class="syn-str">"vertex"</span> )`);
-
-      add(`<span class="syn-punc">}</span>`);
-
-      return { lines };
-    }
-
     const GENERATORS = {
       obj: generateOBJ,
       gltf: generateGLTF,
@@ -802,7 +688,7 @@
     // =========================================================================
     // 3. APP STATE (Supports Vertex AND Face selection/locking)
     // =========================================================================
-    let currentShapeKey = 'quad';
+    let currentShapeKey = 'cube';
     let currentFormat = 'obj';
     let currentMeshData = null;
 
@@ -830,11 +716,18 @@
     // Keep orbit pivot centered on the shape at (0, 0, 0)
     camera.position.set(2.4, 2.0, 3.6);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    container.appendChild(renderer.domElement);
+    // Without WebGL the 3D view can't run, but the code panel should still work
+    let renderer = null;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+    } catch (err) {
+      container.innerHTML = '<p class="h-full flex items-center justify-center px-6 text-center text-sm text-zinc-400">The 3D view needs WebGL, which is unavailable in this browser. The file text still works.</p>';
+    }
+    const canvasEl = renderer ? renderer.domElement : document.createElement('canvas');
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    const controls = new THREE.OrbitControls(camera, canvasEl);
     controls.target.set(0, 0, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
@@ -865,7 +758,7 @@
     let vertexMeshes = [];
     let triToFaceMap = [];
 
-    const dotGeo = new THREE.SphereGeometry(0.055, 16, 16);
+    const dotGeo = new THREE.SphereGeometry(0.085, 24, 24);
     const defaultDotMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const activeDotMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
@@ -883,13 +776,14 @@
     });
     const faceHighlightMesh = new THREE.Mesh(faceHighlightGeo, faceHighlightMat);
     faceHighlightMesh.visible = false;
+    faceHighlightMesh.frustumCulled = false; // geometry changes on every highlight
     scene.add(faceHighlightMesh);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
     // Glowing highlight halo ring around active vertex
-    const haloGeo = new THREE.RingGeometry(0.09, 0.13, 24);
+    const haloGeo = new THREE.RingGeometry(0.13, 0.165, 40);
     const haloMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
     const haloMesh = new THREE.Mesh(haloGeo, haloMat);
     haloMesh.visible = false;
@@ -900,10 +794,12 @@
       const h = container.clientHeight;
       if (w === 0 || h === 0) return;
       camera.aspect = w / h;
-      // Offset frustum right so the centered (0,0,0) pivot renders slightly left of the floating shape cards
-      camera.setViewOffset(w, h, 56, 0, w, h);
+      // Widen the view in tall, narrow panes so the mesh still fits
+      const half = Math.tan(THREE.MathUtils.degToRad(22.5));
+      camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(half / Math.min(camera.aspect, 1)));
+      camera.clearViewOffset();
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      if (renderer) renderer.setSize(w, h);
     }
     window.addEventListener('resize', resizeViewport);
     resizeViewport();
@@ -934,6 +830,49 @@
       document.body.style.cursor = '';
     });
 
+    // Vertex numbers printed on the balls, counted the way the current format counts
+    let labelSprites = [];
+
+    function updateLabels() {
+      labelSprites.forEach(s => {
+        modelGroup.remove(s);
+        s.material.map.dispose();
+        s.material.dispose();
+      });
+      // Seam vertices share a position, so they share a label
+      const byPosition = new Map();
+      currentMeshData.positions.forEach((p, i) => {
+        const key = p.join();
+        if (!byPosition.has(key)) byPosition.set(key, []);
+        byPosition.get(key).push(i);
+      });
+      labelSprites = [...byPosition.values()].map(ids => {
+        const text = ids.map(displayIndex).join('/');
+        const c = document.createElement('canvas');
+        c.width = c.height = 128;
+        const g = c.getContext('2d');
+        g.font = `700 ${[96, 96, 80, 58, 48, 40][Math.min(text.length, 5)]}px Inter, sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#082f49';
+        g.fillText(text, 64, 70);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+        sprite.userData.ids = ids;
+        sprite.scale.setScalar(0.15);
+        modelGroup.add(sprite);
+        return sprite;
+      });
+    }
+
+    // Keep each number on the side of its ball that faces the camera
+    function placeLabels() {
+      labelSprites.forEach(s => {
+        const dot = vertexMeshes[s.userData.ids[0]];
+        s.visible = toggles.verts;
+        s.position.copy(camera.position).sub(dot.position).setLength(0.12).add(dot.position);
+      });
+    }
+
     function rebuild3DMesh(meshData) {
       // Clear previous
       while (modelGroup.children.length > 0) {
@@ -961,7 +900,7 @@
 
       // Solid shaded mesh
       const solidMat = new THREE.MeshStandardMaterial({
-        color: 0x27272a,
+        color: 0x3f3f46,
         roughness: 0.45,
         metalness: 0.25,
         flatShading: true,
@@ -990,7 +929,7 @@
       }
       const wireGeo = new THREE.BufferGeometry();
       wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3));
-      wireMesh = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x52525b }));
+      wireMesh = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0xa1a1aa }));
       wireMesh.visible = toggles.wireframe;
       modelGroup.add(wireMesh);
 
@@ -1007,7 +946,7 @@
         const n = meshData.normals[i];
         const dir = new THREE.Vector3(n[0], n[1], n[2]).normalize();
         const origin = new THREE.Vector3(p[0], p[1], p[2]);
-        const arrow = new THREE.ArrowHelper(dir, origin, 0.28, 0xfbbf24, 0.08, 0.05);
+        const arrow = new THREE.ArrowHelper(dir, origin, 0.42, 0xfbbf24, 0.1, 0.07);
         arrow.visible = toggles.normals;
         modelGroup.add(arrow);
         normalArrows.push(arrow);
@@ -1021,6 +960,38 @@
     const lockBadge = document.getElementById('lock-badge');
     const lockBadgeText = document.getElementById('lock-badge-text');
 
+    // World-space points the card describes; it sits beside them, never on top. null when hidden
+    let tooltipAnchor = null;
+
+    function positionTooltip() {
+      if (!tooltipAnchor || !renderer) {
+        tooltip.style.opacity = '0';
+        return;
+      }
+      const W = container.clientWidth;
+      const H = container.clientHeight;
+      const pts = tooltipAnchor.map(p => p.clone().project(camera));
+      const xs = pts.map(p => (p.x * 0.5 + 0.5) * W);
+      const ys = pts.map(p => (-p.y * 0.5 + 0.5) * H);
+      const w = tooltip.offsetWidth;
+      const h = tooltip.offsetHeight;
+      const gap = H * 0.09; // clears the enlarged ball and its ring
+      const right = Math.max(...xs) + gap;
+      const left = Math.min(...xs) - gap - w;
+      const fitsRight = right + w + 12 <= W;
+      const fitsLeft = left >= 12;
+      const x = fitsRight || !fitsLeft ? right : left;
+      const above = Math.min(...ys) - gap - h;
+      const y = fitsRight || fitsLeft ? (Math.min(...ys) + Math.max(...ys)) / 2 - h / 2
+        : above >= 12 ? above : Math.max(...ys) + gap; // no room beside it: go above or below
+      tooltip.style.left = `${Math.max(Math.min(x, W - w - 12), 12)}px`;
+      tooltip.style.top = `${Math.max(Math.min(y, H - h - 12), 12)}px`;
+      tooltip.style.opacity = pts.every(p => p.z < 1) ? '1' : '0'; // z > 1: behind the camera
+    }
+
+    // OBJ counts from 1, the other formats from 0
+    const displayIndex = (i) => currentFormat === 'obj' ? i + 1 : i;
+
     function getActiveSel() {
       return lockedSel || hoveredSel;
     }
@@ -1029,6 +1000,18 @@
       if (!a && !b) return true;
       if (!a || !b) return false;
       return a.kind === b.kind && a.index === b.index && (a.tri ?? -1) === (b.tri ?? -1);
+    }
+
+    // The highlighted file rows, repeated beside the mesh so there's no need to look back at the code
+    function activeRowsHtml() {
+      const MAX = 7;
+      const rows = [...document.querySelectorAll('#code-output .line-active')];
+      const html = rows.slice(0, MAX).map(row => {
+        const chip = row.querySelector('.chip');
+        const content = row.querySelector('.code-content').innerHTML.replace(/^\s+/, '');
+        return `<div>${chip ? chip.outerHTML.replace('class="chip', 'class="chip mr-2') : ''}${content}</div>`;
+      }).join('');
+      return html + (rows.length > MAX ? `<div class="text-zinc-400">+${rows.length - MAX} more rows</div>` : '');
     }
 
     function applyHighlight(sel, source = 'none') {
@@ -1050,10 +1033,12 @@
       normalArrows.forEach(arrow => {
         arrow.setColor(0xfbbf24);
         arrow.scale.set(1, 1, 1);
+        arrow.visible = toggles.normals;
       });
 
+      tooltipAnchor = null;
       if (!sel || !currentMeshData) {
-        tooltip.style.opacity = '0';
+        positionTooltip();
         return;
       }
 
@@ -1065,7 +1050,7 @@
         const dot = vertexMeshes[vIdx];
         if (dot) {
           dot.material = activeDotMat;
-          dot.scale.set(1.7, 1.7, 1.7);
+          dot.scale.set(1.3, 1.3, 1.3);
           haloMesh.visible = true;
           haloMesh.position.copy(dot.position);
         }
@@ -1081,7 +1066,7 @@
         }
 
         // Highlight all matching code tokens and their full rows for this vertex
-        const matches = document.querySelectorAll(`.code-token[data-v="${vIdx}"]`);
+        const matches = codeOutput.querySelectorAll(`.code-token[data-v="${vIdx}"]`);
         let firstToken = null;
         matches.forEach(el => {
           const type = el.dataset.t;
@@ -1096,34 +1081,18 @@
         }
 
         // Update tooltip with format-specific vertex index, POS, and toggled UV / NRM
-        const displayIdx = currentFormat === 'obj' ? vIdx + 1 : vIdx;
-        const p = currentMeshData.positions[vIdx];
-        const uv = currentMeshData.uvs[vIdx];
-        const n = currentMeshData.normals[vIdx];
-
         const ttHeader = document.getElementById('tt-header');
         const ttBody = document.getElementById('tt-body');
-        ttHeader.textContent = `Vertex ${displayIdx}`;
-        ttHeader.className = 'font-semibold text-cyan-300';
+        ttHeader.textContent = `Vertex ${displayIndex(vIdx)}`;
+        ttHeader.className = 'text-base font-bold text-yellow-200';
 
-        let bodyHtml = `<div><span class="text-cyan-400">POS:</span> (${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])})</div>`;
-        if (toggles.uvs) {
-          bodyHtml += `<div><span class="text-emerald-400">UV :</span> (${fmt(uv[0])}, ${fmt(uv[1])})</div>`;
-        }
-        if (toggles.normals) {
-          bodyHtml += `<div><span class="text-amber-400">NRM:</span> (${fmt(n[0])}, ${fmt(n[1])}, ${fmt(n[2])})</div>`;
-        }
-        ttBody.innerHTML = bodyHtml;
+        ttBody.innerHTML = activeRowsHtml();
         ttBody.classList.remove('hidden');
 
-        tooltip.className = 'absolute opacity-100 z-30 bg-zinc-900/95 backdrop-blur-md border border-cyan-500/50 rounded-lg px-2.5 py-2 shadow-xl shadow-black/60 text-[11px] font-mono';
+        tooltip.className = 'absolute opacity-100 z-30 bg-zinc-900/95 backdrop-blur-md border border-cyan-500/50 rounded-xl px-4 py-3 shadow-xl shadow-black/60 font-mono';
 
-        const proj = dot.position.clone().project(camera);
-        const x = (proj.x * 0.5 + 0.5) * container.clientWidth;
-        const y = (-proj.y * 0.5 + 0.5) * container.clientHeight;
-        tooltip.style.left = `${Math.min(Math.max(x + 14, 12), container.clientWidth - 190)}px`;
-        tooltip.style.top = `${Math.min(Math.max(y - 14, 12), container.clientHeight - 90)}px`;
-        tooltip.style.opacity = '1';
+        tooltipAnchor = [dot.position.clone()];
+        positionTooltip();
       } else if (sel.kind === 'face') {
         const isTri = sel.tri !== undefined && sel.tri >= 0;
         const fIdx = sel.index;
@@ -1132,9 +1101,6 @@
 
         // Build highlight overlay geometry for this face or specific triangle
         const verts = [];
-        const cx = face.reduce((s, vi) => s + currentMeshData.positions[vi][0], 0) / face.length;
-        const cy = face.reduce((s, vi) => s + currentMeshData.positions[vi][1], 0) / face.length;
-        const cz = face.reduce((s, vi) => s + currentMeshData.positions[vi][2], 0) / face.length;
         for (let i = 1; i < face.length - 1; i++) {
           verts.push(
             ...currentMeshData.positions[face[0]],
@@ -1151,13 +1117,13 @@
           const dot = vertexMeshes[vi];
           if (dot) {
             dot.material = activeDotMat;
-            dot.scale.set(1.35, 1.35, 1.35);
+            dot.scale.set(1.15, 1.15, 1.15);
           }
         });
 
         // Highlight face (or specific triangle) tokens in raw text
         const selector = isTri ? `.face-token[data-tri="${sel.tri}"]` : `.face-token[data-f="${fIdx}"]`;
-        const faceTokens = document.querySelectorAll(selector);
+        const faceTokens = codeOutput.querySelectorAll(selector);
         let firstFaceToken = null;
         faceTokens.forEach(el => {
           el.classList.add('hl-face');
@@ -1165,6 +1131,11 @@
           if (line) line.classList.add('line-active');
           if (!firstFaceToken) firstFaceToken = el;
         });
+
+        // Also mark the vertex rows this face points at
+        face.forEach(vi => codeOutput.querySelectorAll(`.code-token[data-t="pos"][data-v="${vi}"]`).forEach(el => {
+          el.closest('.code-line').classList.add('line-active');
+        }));
 
         if (source === '3d' && firstFaceToken) {
           firstFaceToken.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1176,19 +1147,20 @@
           : currentFormat === 'fbx'
             ? face.map((i, j) => (j === face.length - 1 ? -(i + 1) : i)).join(', ')
             : face.join(', ');
+        // glTF has no quads: a whole face there is listed as its triangles
+        const label = currentFormat === 'gltf' && !isTri
+          ? triangulate([face]).map(tri => `[${tri.join(', ')}]`).join(' ')
+          : `[${displayIndices}]`;
         const ttHeader = document.getElementById('tt-header');
         const ttBody = document.getElementById('tt-body');
-        ttHeader.textContent = `[${displayIndices}]`;
-        ttHeader.className = 'font-semibold text-violet-300';
-        ttBody.classList.add('hidden');
-        tooltip.className = 'absolute opacity-100 z-30 bg-zinc-900/95 backdrop-blur-md border border-violet-500/50 rounded-lg px-2.5 py-1.5 shadow-xl shadow-black/60 text-[11px] font-mono';
+        ttHeader.textContent = `${isTri ? 'Triangle' : 'Face'} ${label}`;
+        ttHeader.className = 'text-base font-bold text-violet-300';
+        ttBody.innerHTML = activeRowsHtml();
+        ttBody.classList.remove('hidden');
+        tooltip.className = 'absolute opacity-100 z-30 bg-zinc-900/95 backdrop-blur-md border border-violet-500/50 rounded-xl px-4 py-3 shadow-xl shadow-black/60 font-mono';
 
-        const centerVec = new THREE.Vector3(cx, cy, cz).project(camera);
-        const x = (centerVec.x * 0.5 + 0.5) * container.clientWidth;
-        const y = (-centerVec.y * 0.5 + 0.5) * container.clientHeight;
-        tooltip.style.left = `${Math.min(Math.max(x + 14, 12), container.clientWidth - 140)}px`;
-        tooltip.style.top = `${Math.min(Math.max(y - 14, 12), container.clientHeight - 36)}px`;
-        tooltip.style.opacity = '1';
+        tooltipAnchor = face.map(vi => new THREE.Vector3(...currentMeshData.positions[vi]));
+        positionTooltip();
       }
     }
 
@@ -1197,57 +1169,70 @@
         lockBadge.classList.remove('hidden');
         lockBadge.classList.add('flex');
         lockBadgeText.textContent = lockedSel.kind === 'vertex'
-          ? `Vertex #${lockedSel.index}`
+          ? `Vertex ${displayIndex(lockedSel.index)}`
           : (lockedSel.tri !== undefined && lockedSel.tri >= 0)
-            ? `Triangle #${lockedSel.tri}`
-            : `Face #${lockedSel.index}`;
+            ? `Triangle ${displayIndex(lockedSel.tri)}`
+            : `Face ${displayIndex(lockedSel.index)}`;
       } else {
         lockBadge.classList.add('hidden');
         lockBadge.classList.remove('flex');
       }
     }
 
-    // 3D Pointer Events (Check Vertex Dots first, then Solid Mesh Faces)
-    container.addEventListener('pointermove', (e) => {
-      const rect = renderer.domElement.getBoundingClientRect();
+    // 3D Pointer Events
+    // Picks what is actually visible: a vertex dot counts only if no face is in front of it
+    function pick(e) {
+      if (!renderer) return null;
+      const rect = canvasEl.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
       raycaster.setFromCamera(pointer, camera);
 
-      let newHover = null;
-      if (toggles.verts) {
-        const vHits = raycaster.intersectObjects(vertexMeshes);
-        if (vHits.length > 0) {
-          newHover = { kind: 'vertex', index: vHits[0].object.userData.vertexIndex };
-        }
+      const vHit = toggles.verts ? raycaster.intersectObjects(vertexMeshes)[0] : null;
+      const fHit = solidMesh && toggles.solid ? raycaster.intersectObject(solidMesh)[0] : null;
+      if (vHit && (!fHit || vHit.distance <= fHit.distance)) {
+        return { kind: 'vertex', index: vHit.object.userData.vertexIndex };
       }
-      if (!newHover && solidMesh && toggles.solid) {
-        const fHits = raycaster.intersectObject(solidMesh);
-        if (fHits.length > 0 && fHits[0].faceIndex !== undefined) {
-          newHover = { kind: 'face', index: triToFaceMap[fHits[0].faceIndex] };
-        }
+      if (fHit) {
+        const sel = { kind: 'face', index: triToFaceMap[fHit.faceIndex] };
+        if (currentFormat === 'gltf') sel.tri = fHit.faceIndex; // glTF only knows triangles
+        return sel;
       }
+      return null;
+    }
 
-      if (!sameSel(newHover, hoveredSel)) {
-        hoveredSel = newHover;
-        renderer.domElement.style.cursor = newHover ? 'pointer' : 'grab';
-        if (!lockedSel) {
-          applyHighlight(hoveredSel, '3d');
-        }
-      }
+    function setHover(newHover) {
+      if (sameSel(newHover, hoveredSel)) return;
+      hoveredSel = newHover;
+      canvasEl.style.cursor = newHover ? 'pointer' : 'grab';
+      if (!lockedSel) applyHighlight(hoveredSel, '3d');
+    }
+
+    container.addEventListener('pointermove', (e) => setHover(pick(e)));
+    container.addEventListener('pointerleave', () => setHover(null));
+
+    // A drag that orbits the camera also ends in a click event; only a real click may change the lock
+    let pressAt = null;
+    container.addEventListener('pointerdown', (e) => {
+      pressAt = { x: e.clientX, y: e.clientY, dragged: false };
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (pressAt && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 5) pressAt.dragged = true;
+    }, true);
+
+    container.addEventListener('click', (e) => {
+      if (pressAt && pressAt.dragged) return;
+      const sel = pick(e);
+      if (!sel && !lockedSel) return;
+      lockedSel = !sel || sameSel(lockedSel, sel) ? null : sel;
+      updateLockUI();
+      applyHighlight(lockedSel || sel, '3d');
     });
 
-    container.addEventListener('click', () => {
-      if (hoveredSel) {
-        lockedSel = sameSel(lockedSel, hoveredSel) ? null : { ...hoveredSel };
-        updateLockUI();
-        applyHighlight(getActiveSel(), '3d');
-      } else if (lockedSel) {
-        lockedSel = null;
-        updateLockUI();
-        applyHighlight(null);
-      }
+    lockBadge.addEventListener('click', () => {
+      lockedSel = null;
+      updateLockUI();
+      applyHighlight(null);
     });
 
     window.addEventListener('keydown', (e) => {
@@ -1267,74 +1252,53 @@
 
       const out = document.getElementById('code-output');
       out.innerHTML = gen.lines
-        .map((line, i) => `<div class="code-line"><span class="line-num">${i + 1}</span><span class="code-content">${line}</span></div>`)
+        .map(line => `<div class="code-line"><span class="line-num"></span><span class="code-content">${line}</span></div>`)
         .join('');
 
-      // Attach hover/click listeners to vertex tokens (passing attr type so normals highlight their arrow)
-      out.querySelectorAll('.code-token[data-v]').forEach(el => {
-        const sel = { kind: 'vertex', index: parseInt(el.dataset.v, 10), attr: el.dataset.t || null };
-        el.addEventListener('mouseenter', (e) => {
-          e.stopPropagation();
-          if (!lockedSel) applyHighlight(sel, 'code');
-        });
-        el.addEventListener('mouseleave', () => {
-          if (!lockedSel) applyHighlight(null);
-        });
-        el.addEventListener('click', (e) => {
-          e.stopPropagation();
-          lockedSel = sameSel(lockedSel, sel) ? null : sel;
-          updateLockUI();
-          applyHighlight(getActiveSel(), 'code');
-        });
+      // The files never write a vertex's number, it is just its place in the list. The gutter spells it out.
+      out.querySelectorAll('[data-t="pos"], [data-t="uv"], [data-t="norm"]').forEach(el => {
+        el.closest('.code-line').firstChild.innerHTML = `<span class="chip chip-${el.dataset.t}">${displayIndex(+el.dataset.v)}</span>`;
       });
 
-      // Make full rows interactive (hovering anywhere on a line triggers its primary token)
       out.querySelectorAll('.code-line').forEach(line => {
-        const faceEl = line.querySelector('.face-token[data-f]');
-        const vertEl = line.querySelector('.code-token[data-v]');
-        if (!faceEl && !vertEl) return;
-
-        let sel = null;
-        if (faceEl && !vertEl) {
-          const tri = faceEl.dataset.tri !== undefined ? parseInt(faceEl.dataset.tri, 10) : -1;
-          sel = { kind: 'face', index: parseInt(faceEl.dataset.f, 10), tri };
-        } else if (vertEl) {
-          sel = { kind: 'vertex', index: parseInt(vertEl.dataset.v, 10), attr: vertEl.dataset.t || null };
-        }
-        if (!sel) return;
-
-        line.style.cursor = 'pointer';
-        line.addEventListener('mouseenter', () => {
-          if (!lockedSel) applyHighlight(sel, 'code');
-        });
-        line.addEventListener('mouseleave', () => {
-          if (!lockedSel) applyHighlight(null);
-        });
-        line.addEventListener('click', () => {
-          lockedSel = sameSel(lockedSel, sel) ? null : sel;
-          updateLockUI();
-          applyHighlight(getActiveSel(), 'code');
-        });
-      });
-      // Attach hover/click listeners to face & triangle tokens
-      out.querySelectorAll('.face-token[data-f]').forEach(el => {
-        const tri = el.dataset.tri !== undefined ? parseInt(el.dataset.tri, 10) : -1;
-        const sel = { kind: 'face', index: parseInt(el.dataset.f, 10), tri };
-        el.addEventListener('mouseenter', () => {
-          if (!lockedSel) applyHighlight(sel, 'code');
-        });
-        el.addEventListener('mouseleave', () => {
-          if (!lockedSel) applyHighlight(null);
-        });
-        el.addEventListener('click', () => {
-          lockedSel = sameSel(lockedSel, sel) ? null : sel;
-          updateLockUI();
-          applyHighlight(getActiveSel(), 'code');
-        });
+        if (selFromCode(line)) line.style.cursor = 'pointer';
       });
 
-      if (lockedSel) applyHighlight(lockedSel, 'code');
+      applyHighlight(getActiveSel(), 'code');
     }
+
+    // What a spot in the code refers to: the innermost vertex or face token,
+    // otherwise the row's own face or vertex if it has exactly one
+    function selFromCode(target) {
+      const line = target.closest('.code-line');
+      if (!line) return null;
+      const only = (selector) => {
+        const found = line.querySelectorAll(selector);
+        return found.length === 1 ? found[0] : null;
+      };
+      const el = target.closest('.code-token') || only('.face-token') || only('.code-token[data-v]');
+      if (!el) return null;
+      if (el.dataset.v !== undefined) {
+        return { kind: 'vertex', index: parseInt(el.dataset.v, 10), attr: el.dataset.t };
+      }
+      const tri = el.dataset.tri !== undefined ? parseInt(el.dataset.tri, 10) : -1;
+      return { kind: 'face', index: parseInt(el.dataset.f, 10), tri };
+    }
+
+    const codeOutput = document.getElementById('code-output');
+    codeOutput.addEventListener('mouseover', (e) => {
+      if (!lockedSel) applyHighlight(selFromCode(e.target), 'code');
+    });
+    codeOutput.addEventListener('mouseleave', () => {
+      if (!lockedSel) applyHighlight(null);
+    });
+    codeOutput.addEventListener('click', (e) => {
+      const sel = selFromCode(e.target);
+      if (!sel) return;
+      lockedSel = sameSel(lockedSel, sel) ? null : sel;
+      updateLockUI();
+      applyHighlight(lockedSel || sel, 'code');
+    });
 
     function loadShape(shapeKey) {
       currentShapeKey = shapeKey;
@@ -1344,6 +1308,7 @@
 
       currentMeshData = SHAPES[shapeKey]();
       rebuild3DMesh(currentMeshData);
+      updateLabels();
       renderCode();
     }
 
@@ -1353,9 +1318,9 @@
     document.querySelectorAll('.shape-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.shape-btn').forEach(b => {
-          b.className = 'shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50';
+          b.className = 'shape-btn px-4 py-1.5 rounded-lg text-base font-medium transition-all text-zinc-300 hover:text-white hover:bg-zinc-800';
         });
-        btn.className = 'shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 backdrop-blur-md shadow-lg shadow-black/50';
+        btn.className = 'shape-btn px-4 py-1.5 rounded-lg text-base font-medium transition-all bg-cyan-400 text-zinc-950';
         loadShape(btn.dataset.shape);
       });
     });
@@ -1363,10 +1328,14 @@
     document.querySelectorAll('.fmt-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('.fmt-tab').forEach(t => {
-          t.className = 'fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent';
+          t.className = 'fmt-tab flex-1 px-3 py-2 rounded-lg text-base font-semibold font-mono transition-all text-zinc-300 hover:text-white hover:bg-zinc-800';
         });
-        tab.className = 'fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-zinc-800 text-white border border-zinc-700 shadow-sm';
+        tab.className = 'fmt-tab flex-1 px-3 py-2 rounded-lg text-base font-semibold font-mono transition-all bg-zinc-100 text-zinc-900';
         currentFormat = tab.dataset.format;
+        // Only glTF has triangles; elsewhere fall back to the face the triangle came from
+        if (lockedSel && currentFormat !== 'gltf') delete lockedSel.tri;
+        updateLockUI();
+        updateLabels();
         renderCode();
       });
     });
@@ -1383,10 +1352,10 @@
     const setToggleBtnStyle = (el, active, accent = false) => {
       if (active) {
         el.className = accent
-          ? 'ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition'
-          : 'ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition';
+          ? 'ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition'
+          : 'ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition';
       } else {
-        el.className = 'ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition';
+        el.className = 'ctrl-btn px-2.5 py-1 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition';
       }
     };
 
@@ -1407,8 +1376,8 @@
     });
 
     const syncLegendDots = () => {
-      document.getElementById('legend-toggle-uv').classList.toggle('opacity-40', !toggles.uvs);
-      document.getElementById('legend-toggle-norm').classList.toggle('opacity-40', !toggles.normals);
+      document.getElementById('legend-toggle-uv').classList.toggle('opacity-60', !toggles.uvs);
+      document.getElementById('legend-toggle-norm').classList.toggle('opacity-60', !toggles.normals);
     };
 
     const toggleUVs = () => {
@@ -1441,8 +1410,11 @@
 
     // Animation Loop
     function animate() {
+      if (!renderer) return;
       requestAnimationFrame(animate);
       controls.update();
+      positionTooltip();
+      placeLabels();
       if (haloMesh.visible) {
         haloMesh.lookAt(camera.position);
       }
@@ -1450,7 +1422,7 @@
     }
 
     window.onload = function () {
-      loadShape('quad');
+      loadShape('cube');
       resizeViewport();
       animate();
     };

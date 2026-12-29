@@ -18,4 +18,4 @@ The viewer is a side-by-side layout; give it at least 700px of width.
 
 ## Run locally
 
-Open `index.html` in a browser. It needs an internet connection, because Tailwind, Three.js and the fonts load from CDNs.
+Open `index.html` in a browser. It needs an internet connection, because Three.js and the fonts load from CDNs.
