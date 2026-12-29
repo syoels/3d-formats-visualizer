@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D File Format Explorer — OBJ / glTF / FBX / USD</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Interactive Token Styling */
+    .code-token {
+      cursor: pointer;
+      border-radius: 3px;
+      padding: 0 2px;
+      margin: 0 -2px;
+      transition: background-color 0.1s ease, color 0.1s ease, box-shadow 0.1s ease;
+    }
+    .code-token:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Active Vertex Highlights by Attribute Type */
+    .hl-pos {
+      background-color: rgba(34, 211, 238, 0.28) !important;
+      color: #67e8f9 !important;
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.7);
+      font-weight: 600;
+    }
+    .hl-uv {
+      background-color: rgba(52, 211, 153, 0.28) !important;
+      color: #6ee7b7 !important;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.7);
+      font-weight: 600;
+    }
+    .hl-norm {
+      background-color: rgba(251, 191, 36, 0.28) !important;
+      color: #fde68a !important;
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.7);
+      font-weight: 600;
+    }
+    .hl-idx {
+      background-color: rgba(244, 114, 182, 0.3) !important;
+      color: #fbcfe8 !important;
+      box-shadow: 0 0 0 1px rgba(244, 114, 182, 0.75);
+      font-weight: 600;
+    }
+    .hl-face {
+      background-color: rgba(167, 139, 250, 0.28) !important;
+      color: #ede9fe !important;
+      box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.75);
+      font-weight: 600;
+    }
+
+    .code-line {
+      display: flex;
+      padding: 0 12px 0 0;
+      line-height: 1.55;
+      border-left: 2px solid transparent;
+    }
+    .code-line.line-active {
+      background-color: rgba(255, 255, 255, 0.04);
+      border-left-color: #38bdf8;
+    }
+    .line-num {
+      user-select: none;
+      width: 3.2rem;
+      min-width: 3.2rem;
+      text-align: right;
+      padding-right: 12px;
+      color: #52525b;
+      font-size: 11px;
+    }
+    .code-content {
+      white-space: pre;
+      flex: 1;
+    }
+
+    /* Syntax colors */
+    .syn-cmt { color: #6b7280; font-style: italic; }
+    .syn-kw  { color: #c084fc; }
+    .syn-key { color: #93c5fd; }
+    .syn-str { color: #86efac; }
+    .syn-num { color: #cbd5e1; }
+    .syn-punc { color: #71717a; }
+    .syn-pos { color: #22d3ee; }
+    .syn-uv  { color: #34d399; }
+    .syn-norm { color: #fbbf24; }
+    .syn-idx { color: #f472b6; }
+
+    /* Tooltip animation */
+    #viewport-tooltip {
+      pointer-events: none;
+      transition: opacity 0.1s ease;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 h-screen flex flex-col overflow-hidden select-none">
+
+  <!-- TOP HEADER -->
+  <header class="h-14 border-b border-zinc-800 bg-zinc-900/90 backdrop-blur px-4 flex items-center justify-between gap-4 shrink-0 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-semibold tracking-tight text-white leading-tight">3D Format Explorer</h1>
+        <p class="text-[11px] text-zinc-400 leading-tight hidden sm:block">2-Way Bound Geometry Inspector</p>
+      </div>
+    </div>
+
+    <div class="w-8 hidden md:block"></div>
+  </header>
+
+  <!-- MAIN SPLIT PANE (Side-by-side with draggable vertical separator: left = formats, right = 3D) -->
+  <main id="split-main" class="flex-1 flex flex-row overflow-hidden">
+
+    <!-- LEFT PANE: CODE INSPECTOR -->
+    <section id="left-pane" class="flex flex-col bg-[#0b0b0e] overflow-hidden" style="width: 50%; min-width: 240px;">
+      <!-- Format Tabs -->
+      <div class="h-12 border-b border-zinc-800 bg-zinc-900/70 px-3 flex items-center gap-1 overflow-x-auto shrink-0" id="format-tabs">
+        <button data-format="obj" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-zinc-800 text-white border border-zinc-700 shadow-sm">.obj</button>
+        <button data-format="gltf" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">.gltf</button>
+        <button data-format="fbx" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">.fbx</button>
+        <button data-format="usd" class="fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">.usda</button>
+      </div>
+
+      <!-- Format Quirk Banner + Color Legend -->
+      <div class="border-b border-zinc-800/80 bg-zinc-900/40 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <p id="format-info" class="text-[11px] text-zinc-400">
+          <strong class="text-zinc-200">.obj:</strong> Uses <code class="text-pink-300 font-mono">1-based</code> indices in <code class="text-zinc-300 font-mono">f v/vt/vn</code> format. Supports quads/n-gons natively.
+        </p>
+        <div class="flex items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
+          <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-cyan-400"></i>Pos</span>
+          <button id="legend-toggle-uv" type="button" title="Toggle UVs" class="flex items-center gap-1.5 cursor-pointer hover:text-white transition opacity-40"><i class="w-2 h-2 rounded-full bg-emerald-400"></i>UV</button>
+          <button id="legend-toggle-norm" type="button" title="Toggle Normals" class="flex items-center gap-1.5 cursor-pointer hover:text-white transition opacity-40"><i class="w-2 h-2 rounded-full bg-amber-400"></i>Norm</button>
+          <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-pink-400"></i>Idx</span>
+          <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-violet-400"></i>Face</span>
+        </div>
+      </div>
+
+      <!-- Scrollable Code Container -->
+      <div id="code-scroll" class="flex-1 overflow-auto font-mono text-[12px] py-3 select-text">
+        <div id="code-output"></div>
+      </div>
+    </section>
+
+    <!-- DRAGGABLE VERTICAL SEPARATOR -->
+    <div id="split-resizer" title="Drag to resize" class="w-1.5 bg-zinc-800 hover:bg-cyan-500/70 active:bg-cyan-400 cursor-col-resize shrink-0 transition-colors z-30"></div>
+
+    <!-- RIGHT PANE: 3D VIEWPORT -->
+    <section id="right-pane" class="relative flex-1 h-full bg-zinc-950 overflow-hidden" style="min-width: 240px;">
+      <div id="viewport-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+      <!-- Floating Vertical Shape Selector Cards -->
+      <nav id="shape-selector" class="absolute top-1/2 -translate-y-1/2 right-3 flex flex-col gap-2.5 z-20 pointer-events-auto">
+        <button data-shape="quad" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 backdrop-blur-md shadow-lg shadow-black/50">Quad</button>
+        <button data-shape="pyramid" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50">Pyramid</button>
+        <button data-shape="cube" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50">Cube</button>
+        <button data-shape="sphere" class="shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50">Sphere</button>
+      </nav>
+
+      <!-- Top-left Lock Indicator -->
+      <div class="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
+        <div id="lock-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/20 border border-cyan-500/50 text-cyan-200 text-[11px] font-medium backdrop-blur-sm shadow">
+          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          <span id="lock-badge-text">Locked</span>
+          <span class="text-cyan-400/70 ml-1">(ESC)</span>
+        </div>
+      </div>
+
+      <!-- Bottom Collapsible View Options Panel (starts collapsed) -->
+      <div class="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none">
+        <div id="view-options-panel" class="hidden flex-wrap items-center gap-1.5 bg-zinc-900/95 backdrop-blur border border-zinc-800 p-1.5 rounded-xl pointer-events-auto shadow-xl">
+          <button id="toggle-solid" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition">Solid</button>
+          <button id="toggle-wire" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition">Wireframe</button>
+          <button id="toggle-verts" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">Vertices</button>
+          <button id="toggle-uvs" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">UVs</button>
+          <button id="toggle-normals" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">Normals</button>
+          <button id="toggle-rotate" class="ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition">Auto-Spin</button>
+        </div>
+        <button id="toggle-view-options" aria-label="View Options" title="View Options" class="pointer-events-auto flex items-center justify-center w-9 h-9 rounded-xl bg-zinc-900/90 backdrop-blur border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 transition shadow-xl">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 3D Floating Tooltip -->
+      <div id="viewport-tooltip" class="absolute opacity-0 z-30 bg-zinc-900/95 backdrop-blur-md border border-cyan-500/50 rounded-lg px-2.5 py-2 shadow-xl shadow-black/60 text-[11px] font-mono">
+        <div id="tt-header" class="font-semibold text-cyan-300">#0</div>
+        <div id="tt-body" class="mt-1 pt-1 border-t border-zinc-800 space-y-0.5 text-zinc-200"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. PROCEDURAL MESH GENERATORS (Clean indexed geometry with UVs & Normals)
+    // =========================================================================
+    const round = (n) => {
+      const r = Math.round(n * 1000) / 1000;
+      return Object.is(r, -0) ? 0 : r;
+    };
+    const fmt = (n) => round(n).toFixed(2);
+
+    function computeVertexNormals(positions, faces) {
+      const normals = positions.map(() => [0, 0, 0]);
+      for (const face of faces) {
+        // Newell/triangulation normal accumulation
+        for (let i = 1; i < face.length - 1; i++) {
+          const a = positions[face[0]];
+          const b = positions[face[i]];
+          const c = positions[face[i + 1]];
+          const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+          const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+          const n = [
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0]
+          ];
+          for (const idx of [face[0], face[i], face[i + 1]]) {
+            normals[idx][0] += n[0];
+            normals[idx][1] += n[1];
+            normals[idx][2] += n[2];
+          }
+        }
+      }
+      return normals.map(n => {
+        const len = Math.hypot(n[0], n[1], n[2]) || 1;
+        return [round(n[0] / len), round(n[1] / len), round(n[2] / len)];
+      });
+    }
+
+    function triangulate(faces) {
+      const tris = [];
+      for (const f of faces) {
+        for (let i = 1; i < f.length - 1; i++) {
+          tris.push([f[0], f[i], f[i + 1]]);
+        }
+      }
+      return tris;
+    }
+
+    function buildQuad() {
+      const positions = [
+        [-1, -1, 0],
+        [ 1, -1, 0],
+        [ 1,  1, 0],
+        [-1,  1, 0]
+      ];
+      const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      const faces = [[0, 1, 2, 3]];
+      const normals = positions.map(() => [0, 0, 1]);
+      return { name: 'Quad', positions, uvs, normals, faces, tris: triangulate(faces) };
+    }
+
+    function buildPyramid() {
+      const positions = [
+        [-1, -1,  1], // 0: front-left
+        [ 1, -1,  1], // 1: front-right
+        [ 1, -1, -1], // 2: back-right
+        [-1, -1, -1], // 3: back-left
+        [ 0,  1,  0]  // 4: apex
+      ];
+      const uvs = [
+        [0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]
+      ];
+      const faces = [
+        [3, 2, 1, 0], // base quad
+        [0, 1, 4],    // front
+        [1, 2, 4],    // right
+        [2, 3, 4],    // back
+        [3, 0, 4]     // left
+      ];
+      const normals = computeVertexNormals(positions, faces);
+      return { name: 'Pyramid', positions, uvs, normals, faces, tris: triangulate(faces) };
+    }
+
+    function buildCube() {
+      const s = 1;
+      const positions = [
+        [-s, -s,  s], // 0
+        [ s, -s,  s], // 1
+        [ s,  s,  s], // 2
+        [-s,  s,  s], // 3
+        [-s, -s, -s], // 4
+        [ s, -s, -s], // 5
+        [ s,  s, -s], // 6
+        [-s,  s, -s]  // 7
+      ];
+      const uvs = [
+        [0, 0], [1, 0], [1, 1], [0, 1],
+        [0, 1], [1, 1], [1, 0], [0, 0]
+      ];
+      const faces = [
+        [0, 1, 2, 3], // front
+        [1, 5, 6, 2], // right
+        [5, 4, 7, 6], // back
+        [4, 0, 3, 7], // left
+        [3, 2, 6, 7], // top
+        [4, 5, 1, 0]  // bottom
+      ];
+      const normals = computeVertexNormals(positions, faces);
+      return { name: 'Cube', positions, uvs, normals, faces, tris: triangulate(faces) };
+    }
+
+    function buildSphere(segU = 8, segV = 5) {
+      const r = 1;
+      const positions = [];
+      const uvs = [];
+      const normals = [];
+      const faces = [];
+
+      // Top pole (0)
+      positions.push([0, r, 0]);
+      uvs.push([0.5, 1]);
+      normals.push([0, 1, 0]);
+
+      // Middle rings
+      for (let v = 1; v < segV; v++) {
+        const phi = (v / segV) * Math.PI;
+        const y = Math.cos(phi) * r;
+        const ringR = Math.sin(phi) * r;
+        for (let u = 0; u < segU; u++) {
+          const theta = (u / segU) * Math.PI * 2;
+          const x = Math.cos(theta) * ringR;
+          const z = Math.sin(theta) * ringR;
+          positions.push([round(x), round(y), round(z)]);
+          uvs.push([round(u / segU), round(1 - v / segV)]);
+          normals.push([round(x / r), round(y / r), round(z / r)]);
+        }
+      }
+
+      // Bottom pole
+      const bottomIdx = positions.length;
+      positions.push([0, -r, 0]);
+      uvs.push([0.5, 0]);
+      normals.push([0, -1, 0]);
+
+      // Top cap triangles
+      for (let u = 0; u < segU; u++) {
+        const next = (u + 1) % segU;
+        faces.push([0, 1 + next, 1 + u]);
+      }
+
+      // Middle quad bands
+      for (let v = 0; v < segV - 2; v++) {
+        const rowA = 1 + v * segU;
+        const rowB = 1 + (v + 1) * segU;
+        for (let u = 0; u < segU; u++) {
+          const next = (u + 1) % segU;
+          faces.push([rowA + u, rowA + next, rowB + next, rowB + u]);
+        }
+      }
+
+      // Bottom cap triangles
+      const lastRow = 1 + (segV - 2) * segU;
+      for (let u = 0; u < segU; u++) {
+        const next = (u + 1) % segU;
+        faces.push([bottomIdx, lastRow + u, lastRow + next]);
+      }
+
+      return { name: 'Sphere', positions, uvs, normals, faces, tris: triangulate(faces) };
+    }
+
+    const SHAPES = {
+      quad: buildQuad,
+      pyramid: buildPyramid,
+      cube: buildCube,
+      sphere: () => buildSphere(8, 5)
+    };
+
+    // =========================================================================
+    // 2. FORMAT GENERATORS (Produce annotated HTML lines with vert + face tags)
+    // =========================================================================
+    const tok = (v, type, text, f = -1) =>
+      `<span class="code-token syn-${type}" data-v="${v}" data-t="${type}"${f >= 0 ? ` data-f="${f}"` : ''}>${text}</span>`;
+
+    const faceWrap = (f, content, tri = -1) =>
+      `<span class="code-token face-token" data-f="${f}"${tri >= 0 ? ` data-tri="${tri}"` : ''} data-t="face">${content}</span>`;
+
+    const FORMAT_META = {
+      obj: `<strong class="text-zinc-200">.obj:</strong> Uses <code class="text-pink-300 font-mono">1-based</code> indices in <code class="text-zinc-300 font-mono">f v/vt/vn</code> format. Supports quads/n-gons natively.`,
+      gltf: `<strong class="text-zinc-200">.gltf:</strong> GPU-ready JSON referencing binary buffers. <strong class="text-pink-300">No quads allowed</strong> — all faces are split into triangles with 0-based indices.`,
+      fbx: `<strong class="text-zinc-200">.fbx:</strong> Marks the end of each polygon with a <code class="text-pink-300 font-mono">negative bitwise-NOT</code> index: <code class="text-zinc-300 font-mono">~last = -(last + 1)</code>.`,
+      usd: `<strong class="text-zinc-200">.usda:</strong> Defines topology via <code class="text-pink-300 font-mono">faceVertexCounts</code> &amp; <code class="text-pink-300 font-mono">faceVertexIndices</code> plus <code class="text-emerald-300 font-mono">primvars:st</code>.`
+    };
+
+    function generateOBJ(mesh) {
+      const lines = [];
+      const add = (html) => lines.push(html);
+
+      add(`<span class="syn-cmt"># Wavefront OBJ — ${mesh.name} (${mesh.positions.length} verts, ${mesh.faces.length} faces)</span>`);
+      add(`<span class="syn-kw">o</span> <span class="syn-str">${mesh.name}</span>`);
+      add('');
+
+      add(`<span class="syn-cmt"># Vertex Positions (x y z)</span>`);
+      mesh.positions.forEach((p, i) => {
+        const s = `${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])}`;
+        add(`<span class="syn-kw">v</span>  ${tok(i, 'pos', s)}`);
+      });
+      add('');
+
+      if (toggles.uvs) {
+        add(`<span class="syn-cmt"># Texture Coordinates (u v)</span>`);
+        mesh.uvs.forEach((uv, i) => {
+          const s = `${fmt(uv[0])} ${fmt(uv[1])}`;
+          add(`<span class="syn-kw">vt</span> ${tok(i, 'uv', s)}`);
+        });
+        add('');
+      }
+
+      if (toggles.normals) {
+        add(`<span class="syn-cmt"># Vertex Normals (nx ny nz)</span>`);
+        mesh.normals.forEach((n, i) => {
+          const s = `${fmt(n[0])} ${fmt(n[1])} ${fmt(n[2])}`;
+          add(`<span class="syn-kw">vn</span> ${tok(i, 'norm', s)}`);
+        });
+        add('');
+      }
+
+      const faceFmtDesc = toggles.uvs && toggles.normals ? 'v/vt/vn'
+        : toggles.uvs ? 'v/vt'
+        : toggles.normals ? 'v//vn'
+        : 'v';
+      add(`<span class="syn-cmt"># Faces (1-based ${faceFmtDesc} indices)</span>`);
+      mesh.faces.forEach((f, fi) => {
+        const hParts = f.map(idx => {
+          const one = idx + 1;
+          const label = toggles.uvs && toggles.normals ? `${one}/${one}/${one}`
+            : toggles.uvs ? `${one}/${one}`
+            : toggles.normals ? `${one}//${one}`
+            : `${one}`;
+          return tok(idx, 'idx', label, fi);
+        });
+        add(faceWrap(fi, `<span class="syn-kw">f</span>  ${hParts.join(' ')}`));
+      });
+
+      return { lines };
+    }
+
+    function generateGLTF(mesh) {
+      const vCount = mesh.positions.length;
+      const iCount = mesh.tris.length * 3;
+      const posBytes = vCount * 12;
+      const normBytes = toggles.normals ? vCount * 12 : 0;
+      const uvBytes = toggles.uvs ? vCount * 8 : 0;
+      const idxBytes = iCount * 2;
+      const totalBytes = posBytes + normBytes + uvBytes + idxBytes;
+
+      let accIdx = 1;
+      const normAcc = toggles.normals ? accIdx++ : -1;
+      const uvAcc = toggles.uvs ? accIdx++ : -1;
+      const idxAcc = accIdx;
+
+      const attrParts = [`<span class="syn-key">"POSITION"</span>: 0`];
+      if (toggles.normals) attrParts.push(`<span class="syn-key">"NORMAL"</span>: ${normAcc}`);
+      if (toggles.uvs) attrParts.push(`<span class="syn-key">"TEXCOORD_0"</span>: ${uvAcc}`);
+
+      const lines = [];
+      const add = (html) => lines.push(html);
+
+      add(`<span class="syn-punc">{</span>`);
+      add(`  <span class="syn-key">"asset"</span>: { <span class="syn-key">"version"</span>: <span class="syn-str">"2.0"</span> },`);
+      add(`  <span class="syn-key">"scenes"</span>: [{ <span class="syn-key">"nodes"</span>: [0] }],`);
+      add(`  <span class="syn-key">"nodes"</span>: [{ <span class="syn-key">"name"</span>: <span class="syn-str">"${mesh.name}"</span>, <span class="syn-key">"mesh"</span>: 0 }],`);
+      add(`  <span class="syn-key">"meshes"</span>: [{ <span class="syn-key">"primitives"</span>: [{`);
+      add(`    <span class="syn-key">"attributes"</span>: { ${attrParts.join(', ')} },`);
+      add(`    <span class="syn-key">"indices"</span>: ${idxAcc}`);
+      add(`  }] }],`);
+      add(`  <span class="syn-key">"buffers"</span>: [{ <span class="syn-key">"uri"</span>: <span class="syn-str">"${mesh.name.toLowerCase()}.bin"</span>, <span class="syn-key">"byteLength"</span>: <span class="syn-num">${totalBytes}</span> }],`);
+      add(`  <span class="syn-key">"bufferViews"</span>: [`);
+      add(`    { <span class="syn-key">"buffer"</span>: 0, <span class="syn-key">"byteOffset"</span>: 0, <span class="syn-key">"byteLength"</span>: ${posBytes}, <span class="syn-key">"target"</span>: 34962 },`);
+      if (toggles.normals) add(`    { <span class="syn-key">"buffer"</span>: 0, <span class="syn-key">"byteOffset"</span>: ${posBytes}, <span class="syn-key">"byteLength"</span>: ${normBytes}, <span class="syn-key">"target"</span>: 34962 },`);
+      if (toggles.uvs) add(`    { <span class="syn-key">"buffer"</span>: 0, <span class="syn-key">"byteOffset"</span>: ${posBytes + normBytes}, <span class="syn-key">"byteLength"</span>: ${uvBytes}, <span class="syn-key">"target"</span>: 34962 },`);
+      add(`    { <span class="syn-key">"buffer"</span>: 0, <span class="syn-key">"byteOffset"</span>: ${posBytes + normBytes + uvBytes}, <span class="syn-key">"byteLength"</span>: ${idxBytes}, <span class="syn-key">"target"</span>: 34963 }`);
+      add(`  ],`);
+      add(`  <span class="syn-key">"accessors"</span>: [`);
+      add(`    { <span class="syn-key">"bufferView"</span>: 0, <span class="syn-key">"componentType"</span>: 5126, <span class="syn-key">"count"</span>: ${vCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"VEC3"</span> },`);
+      if (toggles.normals) add(`    { <span class="syn-key">"bufferView"</span>: ${normAcc}, <span class="syn-key">"componentType"</span>: 5126, <span class="syn-key">"count"</span>: ${vCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"VEC3"</span> },`);
+      if (toggles.uvs) add(`    { <span class="syn-key">"bufferView"</span>: ${uvAcc}, <span class="syn-key">"componentType"</span>: 5126, <span class="syn-key">"count"</span>: ${vCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"VEC2"</span> },`);
+      add(`    { <span class="syn-key">"bufferView"</span>: ${idxAcc}, <span class="syn-key">"componentType"</span>: 5123, <span class="syn-key">"count"</span>: ${iCount}, <span class="syn-key">"type"</span>: <span class="syn-str">"SCALAR"</span> }`);
+      add(`  ],`);
+      add(`  <span class="syn-cmt">// Decoded view of binary buffer (${mesh.name.toLowerCase()}.bin):</span>`);
+      add(`  <span class="syn-key">"_positions"</span>: [`);
+      mesh.positions.forEach((p, i) => {
+        const s = `[${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])}]`;
+        add(`    ${tok(i, 'pos', s)}${i < vCount - 1 ? ',' : ''}`);
+      });
+      add(`  ],`);
+      if (toggles.normals) {
+        add(`  <span class="syn-key">"_normals"</span>: [`);
+        mesh.normals.forEach((n, i) => {
+          const s = `[${fmt(n[0])}, ${fmt(n[1])}, ${fmt(n[2])}]`;
+          add(`    ${tok(i, 'norm', s)}${i < vCount - 1 ? ',' : ''}`);
+        });
+        add(`  ],`);
+      }
+      if (toggles.uvs) {
+        add(`  <span class="syn-key">"_uvs"</span>: [`);
+        mesh.uvs.forEach((uv, i) => {
+          const s = `[${fmt(uv[0])}, ${fmt(uv[1])}]`;
+          add(`    ${tok(i, 'uv', s)}${i < vCount - 1 ? ',' : ''}`);
+        });
+        add(`  ],`);
+      }
+      add(`  <span class="syn-key">"_indices_triangles"</span>: [`);
+      let triCursor = 0;
+      mesh.faces.forEach((f, fi) => {
+        const triCount = f.length - 2;
+        for (let k = 0; k < triCount; k++) {
+          const t = mesh.tris[triCursor];
+          const comma = triCursor < mesh.tris.length - 1 ? ',' : '';
+          add(`    ${faceWrap(fi, `<span class="syn-idx">${t.join(', ')}</span>`, triCursor)}${comma}`);
+          triCursor++;
+        }
+      });
+      add(`  ]`);
+      add(`<span class="syn-punc">}</span>`);
+
+      return { lines };
+    }
+
+    function generateFBX(mesh) {
+      const lines = [];
+      const add = (html) => lines.push(html);
+
+      const polyCount = mesh.faces.reduce((acc, f) => acc + f.length, 0);
+
+      add(`<span class="syn-cmt">; FBX 7.4.0 ASCII — ${mesh.name}</span>`);
+      add(`<span class="syn-kw">FBXHeaderExtension</span>: { <span class="syn-key">FBXVersion</span>: <span class="syn-num">7400</span> }`);
+      add(`<span class="syn-kw">Objects</span>: {`);
+      add(`  <span class="syn-kw">Geometry</span>: 1000, <span class="syn-str">"Geometry::${mesh.name}"</span>, <span class="syn-str">"Mesh"</span> {`);
+
+      // Vertices
+      add(`    <span class="syn-key">Vertices</span>: *${mesh.positions.length * 3} {`);
+      mesh.positions.forEach((p, i) => {
+        const s = `${fmt(p[0])},${fmt(p[1])},${fmt(p[2])}`;
+        const comma = i < mesh.positions.length - 1 ? ',' : '';
+        const prefix = i === 0 ? 'a: ' : '   ';
+        add(`      ${prefix}${tok(i, 'pos', s)}${comma}`);
+      });
+      add(`    }`);
+
+      // PolygonVertexIndex (with negative bitwise NOT terminator)
+      add(`    <span class="syn-key">PolygonVertexIndex</span>: *${polyCount} { <span class="syn-cmt">; ~last = -(last+1)</span>`);
+      mesh.faces.forEach((f, fi) => {
+        const hParts = f.map((idx, j) => {
+          const val = (j === f.length - 1) ? -(idx + 1) : idx;
+          return tok(idx, 'idx', `${val}`, fi);
+        });
+        const comma = fi < mesh.faces.length - 1 ? ',' : '';
+        const prefix = fi === 0 ? 'a: ' : '   ';
+        add(`      ${prefix}${faceWrap(fi, hParts.join(', '))}${comma}`);
+      });
+      add(`    }`);
+
+      // Normals
+      if (toggles.normals) {
+        add(`    <span class="syn-kw">LayerElementNormal</span>: 0 {`);
+        add(`      <span class="syn-key">MappingInformationType</span>: <span class="syn-str">"ByVertice"</span>`);
+        add(`      <span class="syn-key">Normals</span>: *${mesh.normals.length * 3} {`);
+        mesh.normals.forEach((n, i) => {
+          const s = `${fmt(n[0])},${fmt(n[1])},${fmt(n[2])}`;
+          const comma = i < mesh.normals.length - 1 ? ',' : '';
+          const prefix = i === 0 ? 'a: ' : '   ';
+          add(`        ${prefix}${tok(i, 'norm', s)}${comma}`);
+        });
+        add(`      }`);
+        add(`    }`);
+      }
+
+      // UVs
+      if (toggles.uvs) {
+        add(`    <span class="syn-kw">LayerElementUV</span>: 0 {`);
+        add(`      <span class="syn-key">UV</span>: *${mesh.uvs.length * 2} {`);
+        mesh.uvs.forEach((uv, i) => {
+          const s = `${fmt(uv[0])},${fmt(uv[1])}`;
+          const comma = i < mesh.uvs.length - 1 ? ',' : '';
+          const prefix = i === 0 ? 'a: ' : '   ';
+          add(`        ${prefix}${tok(i, 'uv', s)}${comma}`);
+        });
+        add(`      }`);
+        add(`    }`);
+      }
+
+      add(`  }`);
+      add(`  <span class="syn-kw">Model</span>: 2000, <span class="syn-str">"Model::${mesh.name}"</span>, <span class="syn-str">"Mesh"</span> { <span class="syn-key">Version</span>: 232 }`);
+      add(`}`);
+      add(`<span class="syn-kw">Connections</span>: { <span class="syn-key">C</span>: <span class="syn-str">"OO"</span>, 1000, 2000 }`);
+
+      return { lines };
+    }
+
+    function generateUSD(mesh) {
+      const lines = [];
+      const add = (html) => lines.push(html);
+
+      const countTokens = mesh.faces.map((f, fi) => faceWrap(fi, `<span class="syn-num">${f.length}</span>`));
+
+      add(`<span class="syn-cmt">#usda 1.0</span>`);
+      add(`<span class="syn-kw">def</span> <span class="syn-key">Mesh</span> <span class="syn-str">"${mesh.name}"</span>`);
+      add(`<span class="syn-punc">{</span>`);
+      add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexCounts</span> = [${countTokens.join(', ')}]`);
+
+      add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexIndices</span> = [`);
+      mesh.faces.forEach((f, fi) => {
+        const comma = fi < mesh.faces.length - 1 ? ',' : '';
+        add(`        ${faceWrap(fi, `<span class="syn-idx">${f.join(', ')}</span>`)}${comma}`);
+      });
+      add(`    ]`);
+
+      add(`    <span class="syn-kw">point3f[]</span> <span class="syn-key">points</span> = [`);
+      mesh.positions.forEach((p, i) => {
+        const s = `(${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])})`;
+        add(`        ${tok(i, 'pos', s)}${i < mesh.positions.length - 1 ? ',' : ''}`);
+      });
+      add(`    ]`);
+
+      if (toggles.normals) {
+        add(`    <span class="syn-kw">normal3f[]</span> <span class="syn-key">normals</span> = [`);
+        mesh.normals.forEach((n, i) => {
+          const s = `(${fmt(n[0])}, ${fmt(n[1])}, ${fmt(n[2])})`;
+          add(`        ${tok(i, 'norm', s)}${i < mesh.normals.length - 1 ? ',' : ''}`);
+        });
+        add(`    ] ( <span class="syn-key">interpolation</span> = <span class="syn-str">"vertex"</span> )`);
+      }
+
+      if (toggles.uvs) {
+        add(`    <span class="syn-kw">texCoord2f[]</span> <span class="syn-key">primvars:st</span> = [`);
+        mesh.uvs.forEach((uv, i) => {
+          const s = `(${fmt(uv[0])}, ${fmt(uv[1])})`;
+          add(`        ${tok(i, 'uv', s)}${i < mesh.uvs.length - 1 ? ',' : ''}`);
+        });
+        add(`    ] ( <span class="syn-key">interpolation</span> = <span class="syn-str">"vertex"</span> )`);
+      }
+
+      add(`<span class="syn-punc">}</span>`);
+
+      return { lines };
+    }
+
+    function generateFBX(mesh) {
+      const lines = [];
+      const add = (html) => lines.push(html);
+
+      const polyCount = mesh.faces.reduce((acc, f) => acc + f.length, 0);
+
+      add(`<span class="syn-cmt">; FBX 7.4.0 ASCII — ${mesh.name}</span>`);
+      add(`<span class="syn-kw">FBXHeaderExtension</span>: { <span class="syn-key">FBXVersion</span>: <span class="syn-num">7400</span> }`);
+      add(`<span class="syn-kw">Objects</span>: {`);
+      add(`  <span class="syn-kw">Geometry</span>: 1000, <span class="syn-str">"Geometry::${mesh.name}"</span>, <span class="syn-str">"Mesh"</span> {`);
+
+      // Vertices
+      add(`    <span class="syn-key">Vertices</span>: *${mesh.positions.length * 3} {`);
+      mesh.positions.forEach((p, i) => {
+        const s = `${fmt(p[0])},${fmt(p[1])},${fmt(p[2])}`;
+        const comma = i < mesh.positions.length - 1 ? ',' : '';
+        const prefix = i === 0 ? 'a: ' : '   ';
+        add(`      ${prefix}${tok(i, 'pos', s)}${comma}`);
+      });
+      add(`    }`);
+
+      // PolygonVertexIndex (with negative bitwise NOT terminator)
+      add(`    <span class="syn-key">PolygonVertexIndex</span>: *${polyCount} { <span class="syn-cmt">; ~last = -(last+1)</span>`);
+      mesh.faces.forEach((f, fi) => {
+        const hParts = f.map((idx, j) => {
+          const val = (j === f.length - 1) ? -(idx + 1) : idx;
+          return tok(idx, 'idx', `${val}`, fi);
+        });
+        const comma = fi < mesh.faces.length - 1 ? ',' : '';
+        const prefix = fi === 0 ? 'a: ' : '   ';
+        add(`      ${prefix}${faceWrap(fi, hParts.join(', '))}${comma}`);
+      });
+      add(`    }`);
+
+      // Normals
+      add(`    <span class="syn-kw">LayerElementNormal</span>: 0 {`);
+      add(`      <span class="syn-key">MappingInformationType</span>: <span class="syn-str">"ByVertice"</span>`);
+      add(`      <span class="syn-key">Normals</span>: *${mesh.normals.length * 3} {`);
+      mesh.normals.forEach((n, i) => {
+        const s = `${fmt(n[0])},${fmt(n[1])},${fmt(n[2])}`;
+        const comma = i < mesh.normals.length - 1 ? ',' : '';
+        const prefix = i === 0 ? 'a: ' : '   ';
+        add(`        ${prefix}${tok(i, 'norm', s)}${comma}`);
+      });
+      add(`      }`);
+      add(`    }`);
+
+      // UVs
+      add(`    <span class="syn-kw">LayerElementUV</span>: 0 {`);
+      add(`      <span class="syn-key">UV</span>: *${mesh.uvs.length * 2} {`);
+      mesh.uvs.forEach((uv, i) => {
+        const s = `${fmt(uv[0])},${fmt(uv[1])}`;
+        const comma = i < mesh.uvs.length - 1 ? ',' : '';
+        const prefix = i === 0 ? 'a: ' : '   ';
+        add(`        ${prefix}${tok(i, 'uv', s)}${comma}`);
+      });
+      add(`      }`);
+      add(`    }`);
+
+      add(`  }`);
+      add(`  <span class="syn-kw">Model</span>: 2000, <span class="syn-str">"Model::${mesh.name}"</span>, <span class="syn-str">"Mesh"</span> { <span class="syn-key">Version</span>: 232 }`);
+      add(`}`);
+      add(`<span class="syn-kw">Connections</span>: { <span class="syn-key">C</span>: <span class="syn-str">"OO"</span>, 1000, 2000 }`);
+
+      return { lines };
+    }
+
+    function generateUSD(mesh) {
+      const lines = [];
+      const add = (html) => lines.push(html);
+
+      const countTokens = mesh.faces.map((f, fi) => faceWrap(fi, `<span class="syn-num">${f.length}</span>`));
+
+      add(`<span class="syn-cmt">#usda 1.0</span>`);
+      add(`<span class="syn-kw">def</span> <span class="syn-key">Mesh</span> <span class="syn-str">"${mesh.name}"</span>`);
+      add(`<span class="syn-punc">{</span>`);
+      add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexCounts</span> = [${countTokens.join(', ')}]`);
+
+      add(`    <span class="syn-kw">int[]</span> <span class="syn-key">faceVertexIndices</span> = [`);
+      mesh.faces.forEach((f, fi) => {
+        const comma = fi < mesh.faces.length - 1 ? ',' : '';
+        add(`        ${faceWrap(fi, `<span class="syn-idx">${f.join(', ')}</span>`)}${comma}`);
+      });
+      add(`    ]`);
+
+      add(`    <span class="syn-kw">point3f[]</span> <span class="syn-key">points</span> = [`);
+      mesh.positions.forEach((p, i) => {
+        const s = `(${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])})`;
+        add(`        ${tok(i, 'pos', s)}${i < mesh.positions.length - 1 ? ',' : ''}`);
+      });
+      add(`    ]`);
+
+      add(`    <span class="syn-kw">normal3f[]</span> <span class="syn-key">normals</span> = [`);
+      mesh.normals.forEach((n, i) => {
+        const s = `(${fmt(n[0])}, ${fmt(n[1])}, ${fmt(n[2])})`;
+        add(`        ${tok(i, 'norm', s)}${i < mesh.normals.length - 1 ? ',' : ''}`);
+      });
+      add(`    ] ( <span class="syn-key">interpolation</span> = <span class="syn-str">"vertex"</span> )`);
+
+      add(`    <span class="syn-kw">texCoord2f[]</span> <span class="syn-key">primvars:st</span> = [`);
+      mesh.uvs.forEach((uv, i) => {
+        const s = `(${fmt(uv[0])}, ${fmt(uv[1])})`;
+        add(`        ${tok(i, 'uv', s)}${i < mesh.uvs.length - 1 ? ',' : ''}`);
+      });
+      add(`    ] ( <span class="syn-key">interpolation</span> = <span class="syn-str">"vertex"</span> )`);
+
+      add(`<span class="syn-punc">}</span>`);
+
+      return { lines };
+    }
+
+    const GENERATORS = {
+      obj: generateOBJ,
+      gltf: generateGLTF,
+      fbx: generateFBX,
+      usd: generateUSD
+    };
+
+    // =========================================================================
+    // 3. APP STATE (Supports Vertex AND Face selection/locking)
+    // =========================================================================
+    let currentShapeKey = 'quad';
+    let currentFormat = 'obj';
+    let currentMeshData = null;
+
+    // selection objects: null | { kind: 'vertex' | 'face', index: number }
+    let hoveredSel = null;
+    let lockedSel = null;
+
+    const toggles = {
+      solid: true,
+      wireframe: true,
+      verts: true,
+      uvs: false,
+      normals: false,
+      autoRotate: false
+    };
+
+    // =========================================================================
+    // 4. THREE.JS SCENE SETUP
+    // =========================================================================
+    const container = document.getElementById('viewport-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x09090b);
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    // Keep orbit pivot centered on the shape at (0, 0, 0)
+    camera.position.set(2.4, 2.0, 3.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 1.5;
+    controls.maxDistance = 12;
+
+    // Subtle Grid Floor
+    const gridHelper = new THREE.GridHelper(6, 12, 0x27272a, 0x18181b);
+    gridHelper.position.y = -1.05;
+    scene.add(gridHelper);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 0.85);
+    dirLight1.position.set(4, 6, 4);
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight(0xf472b6, 0.45);
+    dirLight2.position.set(-4, -2, -3);
+    scene.add(dirLight2);
+
+    // Mesh Group
+    const modelGroup = new THREE.Group();
+    scene.add(modelGroup);
+
+    let solidMesh = null;
+    let wireMesh = null;
+    let normalArrows = [];
+    let vertexMeshes = [];
+    let triToFaceMap = [];
+
+    const dotGeo = new THREE.SphereGeometry(0.055, 16, 16);
+    const defaultDotMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const activeDotMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    // Translucent Face Highlight Overlay Mesh
+    const faceHighlightGeo = new THREE.BufferGeometry();
+    const faceHighlightMat = new THREE.MeshBasicMaterial({
+      color: 0xa78bfa,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const faceHighlightMesh = new THREE.Mesh(faceHighlightGeo, faceHighlightMat);
+    faceHighlightMesh.visible = false;
+    scene.add(faceHighlightMesh);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    // Glowing highlight halo ring around active vertex
+    const haloGeo = new THREE.RingGeometry(0.09, 0.13, 24);
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+    haloMesh.visible = false;
+    scene.add(haloMesh);
+
+    function resizeViewport() {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      // Offset frustum right so the centered (0,0,0) pivot renders slightly left of the floating shape cards
+      camera.setViewOffset(w, h, 56, 0, w, h);
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', resizeViewport);
+    resizeViewport();
+
+    // Draggable vertical divider logic
+    const splitMain = document.getElementById('split-main');
+    const leftPane = document.getElementById('left-pane');
+    const splitResizer = document.getElementById('split-resizer');
+    let isResizing = false;
+
+    splitResizer.addEventListener('pointerdown', (e) => {
+      isResizing = true;
+      splitResizer.setPointerCapture(e.pointerId);
+      document.body.style.cursor = 'col-resize';
+      e.preventDefault();
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isResizing) return;
+      const rect = splitMain.getBoundingClientRect();
+      const pct = ((e.clientX - rect.left) / rect.width) * 100;
+      const clamped = Math.min(Math.max(pct, 20), 80);
+      leftPane.style.width = `${clamped}%`;
+      resizeViewport();
+    });
+    window.addEventListener('pointerup', () => {
+      if (!isResizing) return;
+      isResizing = false;
+      document.body.style.cursor = '';
+    });
+
+    function rebuild3DMesh(meshData) {
+      // Clear previous
+      while (modelGroup.children.length > 0) {
+        modelGroup.remove(modelGroup.children[0]);
+      }
+      vertexMeshes = [];
+      normalArrows = [];
+      triToFaceMap = [];
+
+      // Map each triangle index back to its logical polygon face index
+      meshData.faces.forEach((f, fi) => {
+        for (let i = 1; i < f.length - 1; i++) {
+          triToFaceMap.push(fi);
+        }
+      });
+
+      const geo = new THREE.BufferGeometry();
+      const posArr = new Float32Array(meshData.positions.flat());
+      const normArr = new Float32Array(meshData.normals.flat());
+      const idxArr = new Uint16Array(meshData.tris.flat());
+
+      geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+      geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+
+      // Solid shaded mesh
+      const solidMat = new THREE.MeshStandardMaterial({
+        color: 0x27272a,
+        roughness: 0.45,
+        metalness: 0.25,
+        flatShading: true,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      });
+      solidMesh = new THREE.Mesh(geo, solidMat);
+      solidMesh.visible = toggles.solid;
+      modelGroup.add(solidMesh);
+
+      // Wireframe lines (showing true quads where applicable!)
+      const edgePositions = [];
+      const seen = new Set();
+      for (const f of meshData.faces) {
+        for (let i = 0; i < f.length; i++) {
+          const a = f[i];
+          const b = f[(i + 1) % f.length];
+          const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            edgePositions.push(...meshData.positions[a], ...meshData.positions[b]);
+          }
+        }
+      }
+      const wireGeo = new THREE.BufferGeometry();
+      wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3));
+      wireMesh = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x52525b }));
+      wireMesh.visible = toggles.wireframe;
+      modelGroup.add(wireMesh);
+
+      // Vertex Dots
+      meshData.positions.forEach((p, i) => {
+        const dot = new THREE.Mesh(dotGeo, defaultDotMat);
+        dot.position.set(p[0], p[1], p[2]);
+        dot.userData.vertexIndex = i;
+        dot.visible = toggles.verts;
+        modelGroup.add(dot);
+        vertexMeshes.push(dot);
+
+        // Normal Arrow
+        const n = meshData.normals[i];
+        const dir = new THREE.Vector3(n[0], n[1], n[2]).normalize();
+        const origin = new THREE.Vector3(p[0], p[1], p[2]);
+        const arrow = new THREE.ArrowHelper(dir, origin, 0.28, 0xfbbf24, 0.08, 0.05);
+        arrow.visible = toggles.normals;
+        modelGroup.add(arrow);
+        normalArrows.push(arrow);
+      });
+    }
+
+    // =========================================================================
+    // 5. TWO-WAY HIGHLIGHTING ENGINE (Vertices + Faces)
+    // =========================================================================
+    const tooltip = document.getElementById('viewport-tooltip');
+    const lockBadge = document.getElementById('lock-badge');
+    const lockBadgeText = document.getElementById('lock-badge-text');
+
+    function getActiveSel() {
+      return lockedSel || hoveredSel;
+    }
+
+    function sameSel(a, b) {
+      if (!a && !b) return true;
+      if (!a || !b) return false;
+      return a.kind === b.kind && a.index === b.index && (a.tri ?? -1) === (b.tri ?? -1);
+    }
+
+    function applyHighlight(sel, source = 'none') {
+      // Clear previous code highlights
+      document.querySelectorAll('.hl-pos, .hl-uv, .hl-norm, .hl-idx, .hl-face').forEach(el => {
+        el.classList.remove('hl-pos', 'hl-uv', 'hl-norm', 'hl-idx', 'hl-face');
+      });
+      document.querySelectorAll('.line-active').forEach(el => el.classList.remove('line-active'));
+
+      // Reset 3D highlights
+      vertexMeshes.forEach(dot => {
+        dot.material = defaultDotMat;
+        dot.scale.set(1, 1, 1);
+      });
+      haloMesh.visible = false;
+      faceHighlightMesh.visible = false;
+
+      // Reset all normal arrows to default amber color and scale
+      normalArrows.forEach(arrow => {
+        arrow.setColor(0xfbbf24);
+        arrow.scale.set(1, 1, 1);
+      });
+
+      if (!sel || !currentMeshData) {
+        tooltip.style.opacity = '0';
+        return;
+      }
+
+      if (sel.kind === 'vertex') {
+        const vIdx = sel.index;
+        if (vIdx < 0 || vIdx >= currentMeshData.positions.length) return;
+
+        // Highlight 3D dot
+        const dot = vertexMeshes[vIdx];
+        if (dot) {
+          dot.material = activeDotMat;
+          dot.scale.set(1.7, 1.7, 1.7);
+          haloMesh.visible = true;
+          haloMesh.position.copy(dot.position);
+        }
+
+        // If hovering a normal row/token, highlight its 3D normal arrow
+        const normArrow = normalArrows[vIdx];
+        if (normArrow && (sel.attr === 'norm' || toggles.normals)) {
+          normArrow.setColor(sel.attr === 'norm' ? 0xfef08a : 0xfbbf24);
+          if (sel.attr === 'norm') {
+            normArrow.visible = true;
+            normArrow.scale.set(1.45, 1.45, 1.45);
+          }
+        }
+
+        // Highlight all matching code tokens and their full rows for this vertex
+        const matches = document.querySelectorAll(`.code-token[data-v="${vIdx}"]`);
+        let firstToken = null;
+        matches.forEach(el => {
+          const type = el.dataset.t;
+          el.classList.add(`hl-${type}`);
+          const line = el.closest('.code-line');
+          if (line) line.classList.add('line-active');
+          if (!firstToken) firstToken = el;
+        });
+
+        if (source === '3d' && firstToken) {
+          firstToken.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // Update tooltip with format-specific vertex index, POS, and toggled UV / NRM
+        const displayIdx = currentFormat === 'obj' ? vIdx + 1 : vIdx;
+        const p = currentMeshData.positions[vIdx];
+        const uv = currentMeshData.uvs[vIdx];
+        const n = currentMeshData.normals[vIdx];
+
+        const ttHeader = document.getElementById('tt-header');
+        const ttBody = document.getElementById('tt-body');
+        ttHeader.textContent = `Vertex ${displayIdx}`;
+        ttHeader.className = 'font-semibold text-cyan-300';
+
+        let bodyHtml = `<div><span class="text-cyan-400">POS:</span> (${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])})</div>`;
+        if (toggles.uvs) {
+          bodyHtml += `<div><span class="text-emerald-400">UV :</span> (${fmt(uv[0])}, ${fmt(uv[1])})</div>`;
+        }
+        if (toggles.normals) {
+          bodyHtml += `<div><span class="text-amber-400">NRM:</span> (${fmt(n[0])}, ${fmt(n[1])}, ${fmt(n[2])})</div>`;
+        }
+        ttBody.innerHTML = bodyHtml;
+        ttBody.classList.remove('hidden');
+
+        tooltip.className = 'absolute opacity-100 z-30 bg-zinc-900/95 backdrop-blur-md border border-cyan-500/50 rounded-lg px-2.5 py-2 shadow-xl shadow-black/60 text-[11px] font-mono';
+
+        const proj = dot.position.clone().project(camera);
+        const x = (proj.x * 0.5 + 0.5) * container.clientWidth;
+        const y = (-proj.y * 0.5 + 0.5) * container.clientHeight;
+        tooltip.style.left = `${Math.min(Math.max(x + 14, 12), container.clientWidth - 190)}px`;
+        tooltip.style.top = `${Math.min(Math.max(y - 14, 12), container.clientHeight - 90)}px`;
+        tooltip.style.opacity = '1';
+      } else if (sel.kind === 'face') {
+        const isTri = sel.tri !== undefined && sel.tri >= 0;
+        const fIdx = sel.index;
+        const face = isTri ? currentMeshData.tris[sel.tri] : currentMeshData.faces[fIdx];
+        if (!face) return;
+
+        // Build highlight overlay geometry for this face or specific triangle
+        const verts = [];
+        const cx = face.reduce((s, vi) => s + currentMeshData.positions[vi][0], 0) / face.length;
+        const cy = face.reduce((s, vi) => s + currentMeshData.positions[vi][1], 0) / face.length;
+        const cz = face.reduce((s, vi) => s + currentMeshData.positions[vi][2], 0) / face.length;
+        for (let i = 1; i < face.length - 1; i++) {
+          verts.push(
+            ...currentMeshData.positions[face[0]],
+            ...currentMeshData.positions[face[i]],
+            ...currentMeshData.positions[face[i + 1]]
+          );
+        }
+        faceHighlightGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        faceHighlightGeo.computeVertexNormals();
+        faceHighlightMesh.visible = true;
+
+        // Highlight corner vertex dots
+        face.forEach(vi => {
+          const dot = vertexMeshes[vi];
+          if (dot) {
+            dot.material = activeDotMat;
+            dot.scale.set(1.35, 1.35, 1.35);
+          }
+        });
+
+        // Highlight face (or specific triangle) tokens in raw text
+        const selector = isTri ? `.face-token[data-tri="${sel.tri}"]` : `.face-token[data-f="${fIdx}"]`;
+        const faceTokens = document.querySelectorAll(selector);
+        let firstFaceToken = null;
+        faceTokens.forEach(el => {
+          el.classList.add('hl-face');
+          const line = el.closest('.code-line');
+          if (line) line.classList.add('line-active');
+          if (!firstFaceToken) firstFaceToken = el;
+        });
+
+        if (source === '3d' && firstFaceToken) {
+          firstFaceToken.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // Update minimal tooltip with face/triangle index in the currently selected format
+        const displayIndices = currentFormat === 'obj'
+          ? face.map(i => i + 1).join(', ')
+          : currentFormat === 'fbx'
+            ? face.map((i, j) => (j === face.length - 1 ? -(i + 1) : i)).join(', ')
+            : face.join(', ');
+        const ttHeader = document.getElementById('tt-header');
+        const ttBody = document.getElementById('tt-body');
+        ttHeader.textContent = `[${displayIndices}]`;
+        ttHeader.className = 'font-semibold text-violet-300';
+        ttBody.classList.add('hidden');
+        tooltip.className = 'absolute opacity-100 z-30 bg-zinc-900/95 backdrop-blur-md border border-violet-500/50 rounded-lg px-2.5 py-1.5 shadow-xl shadow-black/60 text-[11px] font-mono';
+
+        const centerVec = new THREE.Vector3(cx, cy, cz).project(camera);
+        const x = (centerVec.x * 0.5 + 0.5) * container.clientWidth;
+        const y = (-centerVec.y * 0.5 + 0.5) * container.clientHeight;
+        tooltip.style.left = `${Math.min(Math.max(x + 14, 12), container.clientWidth - 140)}px`;
+        tooltip.style.top = `${Math.min(Math.max(y - 14, 12), container.clientHeight - 36)}px`;
+        tooltip.style.opacity = '1';
+      }
+    }
+
+    function updateLockUI() {
+      if (lockedSel) {
+        lockBadge.classList.remove('hidden');
+        lockBadge.classList.add('flex');
+        lockBadgeText.textContent = lockedSel.kind === 'vertex'
+          ? `Vertex #${lockedSel.index}`
+          : (lockedSel.tri !== undefined && lockedSel.tri >= 0)
+            ? `Triangle #${lockedSel.tri}`
+            : `Face #${lockedSel.index}`;
+      } else {
+        lockBadge.classList.add('hidden');
+        lockBadge.classList.remove('flex');
+      }
+    }
+
+    // 3D Pointer Events (Check Vertex Dots first, then Solid Mesh Faces)
+    container.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+
+      let newHover = null;
+      if (toggles.verts) {
+        const vHits = raycaster.intersectObjects(vertexMeshes);
+        if (vHits.length > 0) {
+          newHover = { kind: 'vertex', index: vHits[0].object.userData.vertexIndex };
+        }
+      }
+      if (!newHover && solidMesh && toggles.solid) {
+        const fHits = raycaster.intersectObject(solidMesh);
+        if (fHits.length > 0 && fHits[0].faceIndex !== undefined) {
+          newHover = { kind: 'face', index: triToFaceMap[fHits[0].faceIndex] };
+        }
+      }
+
+      if (!sameSel(newHover, hoveredSel)) {
+        hoveredSel = newHover;
+        renderer.domElement.style.cursor = newHover ? 'pointer' : 'grab';
+        if (!lockedSel) {
+          applyHighlight(hoveredSel, '3d');
+        }
+      }
+    });
+
+    container.addEventListener('click', () => {
+      if (hoveredSel) {
+        lockedSel = sameSel(lockedSel, hoveredSel) ? null : { ...hoveredSel };
+        updateLockUI();
+        applyHighlight(getActiveSel(), '3d');
+      } else if (lockedSel) {
+        lockedSel = null;
+        updateLockUI();
+        applyHighlight(null);
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && lockedSel) {
+        lockedSel = null;
+        updateLockUI();
+        applyHighlight(null);
+      }
+    });
+
+    // =========================================================================
+    // 6. RENDER CODE & BIND CODE-SIDE HOVER/CLICK LISTENERS
+    // =========================================================================
+    function renderCode() {
+      const gen = GENERATORS[currentFormat](currentMeshData);
+      document.getElementById('format-info').innerHTML = FORMAT_META[currentFormat];
+
+      const out = document.getElementById('code-output');
+      out.innerHTML = gen.lines
+        .map((line, i) => `<div class="code-line"><span class="line-num">${i + 1}</span><span class="code-content">${line}</span></div>`)
+        .join('');
+
+      // Attach hover/click listeners to vertex tokens (passing attr type so normals highlight their arrow)
+      out.querySelectorAll('.code-token[data-v]').forEach(el => {
+        const sel = { kind: 'vertex', index: parseInt(el.dataset.v, 10), attr: el.dataset.t || null };
+        el.addEventListener('mouseenter', (e) => {
+          e.stopPropagation();
+          if (!lockedSel) applyHighlight(sel, 'code');
+        });
+        el.addEventListener('mouseleave', () => {
+          if (!lockedSel) applyHighlight(null);
+        });
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          lockedSel = sameSel(lockedSel, sel) ? null : sel;
+          updateLockUI();
+          applyHighlight(getActiveSel(), 'code');
+        });
+      });
+
+      // Make full rows interactive (hovering anywhere on a line triggers its primary token)
+      out.querySelectorAll('.code-line').forEach(line => {
+        const faceEl = line.querySelector('.face-token[data-f]');
+        const vertEl = line.querySelector('.code-token[data-v]');
+        if (!faceEl && !vertEl) return;
+
+        let sel = null;
+        if (faceEl && !vertEl) {
+          const tri = faceEl.dataset.tri !== undefined ? parseInt(faceEl.dataset.tri, 10) : -1;
+          sel = { kind: 'face', index: parseInt(faceEl.dataset.f, 10), tri };
+        } else if (vertEl) {
+          sel = { kind: 'vertex', index: parseInt(vertEl.dataset.v, 10), attr: vertEl.dataset.t || null };
+        }
+        if (!sel) return;
+
+        line.style.cursor = 'pointer';
+        line.addEventListener('mouseenter', () => {
+          if (!lockedSel) applyHighlight(sel, 'code');
+        });
+        line.addEventListener('mouseleave', () => {
+          if (!lockedSel) applyHighlight(null);
+        });
+        line.addEventListener('click', () => {
+          lockedSel = sameSel(lockedSel, sel) ? null : sel;
+          updateLockUI();
+          applyHighlight(getActiveSel(), 'code');
+        });
+      });
+      // Attach hover/click listeners to face & triangle tokens
+      out.querySelectorAll('.face-token[data-f]').forEach(el => {
+        const tri = el.dataset.tri !== undefined ? parseInt(el.dataset.tri, 10) : -1;
+        const sel = { kind: 'face', index: parseInt(el.dataset.f, 10), tri };
+        el.addEventListener('mouseenter', () => {
+          if (!lockedSel) applyHighlight(sel, 'code');
+        });
+        el.addEventListener('mouseleave', () => {
+          if (!lockedSel) applyHighlight(null);
+        });
+        el.addEventListener('click', () => {
+          lockedSel = sameSel(lockedSel, sel) ? null : sel;
+          updateLockUI();
+          applyHighlight(getActiveSel(), 'code');
+        });
+      });
+
+      if (lockedSel) applyHighlight(lockedSel, 'code');
+    }
+
+    function loadShape(shapeKey) {
+      currentShapeKey = shapeKey;
+      lockedSel = null;
+      hoveredSel = null;
+      updateLockUI();
+
+      currentMeshData = SHAPES[shapeKey]();
+      rebuild3DMesh(currentMeshData);
+      renderCode();
+    }
+
+    // =========================================================================
+    // 7. UI BUTTON HANDLERS
+    // =========================================================================
+    document.querySelectorAll('.shape-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.shape-btn').forEach(b => {
+          b.className = 'shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-zinc-900/85 text-zinc-300 hover:text-white border border-zinc-700/80 backdrop-blur-md shadow-lg shadow-black/50';
+        });
+        btn.className = 'shape-btn w-24 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 backdrop-blur-md shadow-lg shadow-black/50';
+        loadShape(btn.dataset.shape);
+      });
+    });
+
+    document.querySelectorAll('.fmt-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.fmt-tab').forEach(t => {
+          t.className = 'fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 border border-transparent';
+        });
+        tab.className = 'fmt-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-zinc-800 text-white border border-zinc-700 shadow-sm';
+        currentFormat = tab.dataset.format;
+        renderCode();
+      });
+    });
+
+    // Collapsible View Options Toggle (starts collapsed)
+    const viewOptionsPanel = document.getElementById('view-options-panel');
+    document.getElementById('toggle-view-options').addEventListener('click', () => {
+      const isHidden = viewOptionsPanel.classList.contains('hidden');
+      viewOptionsPanel.classList.toggle('hidden', !isHidden);
+      viewOptionsPanel.classList.toggle('flex', isHidden);
+    });
+
+    // Viewport Toggles
+    const setToggleBtnStyle = (el, active, accent = false) => {
+      if (active) {
+        el.className = accent
+          ? 'ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition'
+          : 'ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 transition';
+      } else {
+        el.className = 'ctrl-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-200 border border-transparent transition';
+      }
+    };
+
+    document.getElementById('toggle-solid').addEventListener('click', (e) => {
+      toggles.solid = !toggles.solid;
+      if (solidMesh) solidMesh.visible = toggles.solid;
+      setToggleBtnStyle(e.currentTarget, toggles.solid);
+    });
+    document.getElementById('toggle-wire').addEventListener('click', (e) => {
+      toggles.wireframe = !toggles.wireframe;
+      if (wireMesh) wireMesh.visible = toggles.wireframe;
+      setToggleBtnStyle(e.currentTarget, toggles.wireframe);
+    });
+    document.getElementById('toggle-verts').addEventListener('click', (e) => {
+      toggles.verts = !toggles.verts;
+      vertexMeshes.forEach(d => d.visible = toggles.verts);
+      setToggleBtnStyle(e.currentTarget, toggles.verts, true);
+    });
+
+    const syncLegendDots = () => {
+      document.getElementById('legend-toggle-uv').classList.toggle('opacity-40', !toggles.uvs);
+      document.getElementById('legend-toggle-norm').classList.toggle('opacity-40', !toggles.normals);
+    };
+
+    const toggleUVs = () => {
+      toggles.uvs = !toggles.uvs;
+      setToggleBtnStyle(document.getElementById('toggle-uvs'), toggles.uvs);
+      syncLegendDots();
+      renderCode();
+      applyHighlight(getActiveSel(), 'none');
+    };
+
+    const toggleNormals = () => {
+      toggles.normals = !toggles.normals;
+      normalArrows.forEach(a => a.visible = toggles.normals);
+      setToggleBtnStyle(document.getElementById('toggle-normals'), toggles.normals);
+      syncLegendDots();
+      renderCode();
+      applyHighlight(getActiveSel(), 'none');
+    };
+
+    document.getElementById('toggle-uvs').addEventListener('click', toggleUVs);
+    document.getElementById('legend-toggle-uv').addEventListener('click', toggleUVs);
+    document.getElementById('toggle-normals').addEventListener('click', toggleNormals);
+    document.getElementById('legend-toggle-norm').addEventListener('click', toggleNormals);
+    document.getElementById('toggle-rotate').addEventListener('click', (e) => {
+      toggles.autoRotate = !toggles.autoRotate;
+      controls.autoRotate = toggles.autoRotate;
+      controls.autoRotateSpeed = 1.6;
+      setToggleBtnStyle(e.currentTarget, toggles.autoRotate);
+    });
+
+    // Animation Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      if (haloMesh.visible) {
+        haloMesh.lookAt(camera.position);
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      loadShape('quad');
+      resizeViewport();
+      animate();
+    };
+  </script>
+</body>
+</html>
